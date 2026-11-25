@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:p2pchat/pages/my_card/my_card.dart';
 import 'package:p2pchat/theme/ios27/ios27_theme.dart';
@@ -6,6 +7,8 @@ import 'package:p2pchat/widgets/bottom_nav_bar.dart';
 import 'app_identity.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   runApp(MyApp());
 }
 
