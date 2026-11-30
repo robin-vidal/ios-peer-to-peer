@@ -124,10 +124,15 @@ func TestClosingTheOldConnectionKeepsTheNewConnectionsBlob(t *testing.T) {
 	me := newTestIdentity(t)
 	contact := testID(2)
 
+	onlyOld := testID(3)
+
 	old := startConn(t, reg, 1)
 	id := old.authenticate(t, me)
 	if got := old.send(t, "PUBLISH "+contact+" b2xk"); got != "OK" {
 		t.Fatalf("publish on the old connection returned %q", got)
+	}
+	if got := old.send(t, "PUBLISH "+onlyOld+" b25seQ=="); got != "OK" {
+		t.Fatalf("publish of the old only recipient returned %q", got)
 	}
 
 	current := startConn(t, reg, 2)
@@ -141,5 +146,8 @@ func TestClosingTheOldConnectionKeepsTheNewConnectionsBlob(t *testing.T) {
 	blob, ok := reg.Fetch(id, contact)
 	if !ok || blob != "bmV3" {
 		t.Fatalf("after the old connection closed, the blob is %q, %v, want %q, true", blob, ok, "bmV3")
+	}
+	if blob, ok := reg.Fetch(id, onlyOld); ok {
+		t.Fatalf("the blob only the old connection published survived its close: %q", blob)
 	}
 }

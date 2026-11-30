@@ -27,7 +27,7 @@ jobs:
         run: go vet ./...
       - name: Test
         working-directory: registry-server
-        run: go test ./...
+        run: go test -race ./...
 
   dart:
     runs-on: ubuntu-latest
@@ -75,3 +75,4 @@ jobs:
         run: flutter test --reporter github --file-reporter json:test-report.json
       - name: Refuse a skipped test
         run: .github/scripts/refuse-skipped-tests.sh app/test-report.json
+        
