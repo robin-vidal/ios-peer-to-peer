@@ -1,5 +1,7 @@
 # Prompt journal, ybenalii
 
+Prompts as sent, in the language they were written in, chronological order.
+Method and rules are in [README.md](README.md).
 
 > Je te donne crypto.dart et address_blob.dart. Rends aesGcmSeal et aesGcmOpen dependants d'un nonce et de données associées obligatoires, avec un refus si le nonce ne fait pas 12 octets. Les appels de address_blob.dart passent les 12 zéros explicitement. Le format des blobs ne doit pas changer, aucune dépendance ajoutee, style du repo respecte. Rends chaque modif complete
 

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:pointycastle/export.dart' show InvalidCipherTextException;
+import 'package:registry_client/registry_client.dart' show ProtocolException;
 import 'package:registry_client/src/crypto.dart';
 import 'package:test/test.dart';
 
@@ -108,7 +109,7 @@ void main() {
           associatedData: header,
           plaintext: plaintext,
         ),
-        throwsArgumentError,
+        throwsA(isA<ProtocolException>()),
         reason: 'seal accepted a $length byte nonce',
       );
       expect(
@@ -118,8 +119,35 @@ void main() {
           associatedData: header,
           ciphertext: Uint8List(gcmTagLength),
         ),
-        throwsArgumentError,
+        throwsA(isA<ProtocolException>()),
         reason: 'open accepted a $length byte nonce',
+      );
+    }
+  });
+
+  test('a key of the wrong length is refused', () {
+    for (final length in <int>[0, 16, 24, 31, 33]) {
+      final wrong = Uint8List(length);
+
+      expect(
+        () => aesGcmSeal(
+          key: wrong,
+          nonce: nonce,
+          associatedData: header,
+          plaintext: plaintext,
+        ),
+        throwsA(isA<ProtocolException>()),
+        reason: 'seal accepted a $length byte key',
+      );
+      expect(
+        () => aesGcmOpen(
+          key: wrong,
+          nonce: nonce,
+          associatedData: header,
+          ciphertext: Uint8List(gcmTagLength),
+        ),
+        throwsA(isA<ProtocolException>()),
+        reason: 'open accepted a $length byte key',
       );
     }
   });

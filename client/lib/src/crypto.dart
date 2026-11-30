@@ -10,6 +10,7 @@ const int scalarLength = 32;
 const int signatureLength = 64;
 const int gcmTagLength = 16;
 const int gcmNonceLength = 12;
+const int aesKeyLength = 32;
 
 const int _uncompressedPrefix = 0x04;
 
@@ -217,11 +218,14 @@ Uint8List _aesGcm({
   required List<int> associatedData,
   required List<int> input,
 }) {
+  if (key.length != aesKeyLength) {
+    throw ProtocolException(
+      'an AES-GCM key must be $aesKeyLength bytes, got ${key.length}',
+    );
+  }
   if (nonce.length != gcmNonceLength) {
-    throw ArgumentError.value(
-      nonce.length,
-      'nonce',
-      'an AES-GCM nonce must be $gcmNonceLength bytes',
+    throw ProtocolException(
+      'an AES-GCM nonce must be $gcmNonceLength bytes, got ${nonce.length}',
     );
   }
 
