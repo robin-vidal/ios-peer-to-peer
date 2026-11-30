@@ -148,8 +148,8 @@ class Identity {
     }
 
     return fromSeeds(
-      signingSeed: base64.decode(signingSeed),
-      agreementSeed: base64.decode(agreementSeed),
+      signingSeed: decodeBase64Field(signingSeed, name: 'signing seed'),
+      agreementSeed: decodeBase64Field(agreementSeed, name: 'agreement seed'),
     );
   }
 }
