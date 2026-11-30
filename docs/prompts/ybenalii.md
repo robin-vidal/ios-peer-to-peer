@@ -1,5 +1,9 @@
 # Prompt journal, ybenalii
 
+Prompts as sent, in the language they were written in, chronological order.
+Method and rules are in [README.md](README.md).
+
+## #94, aes gcm takes an explicit nonce and associated data
 
 > Je te donne crypto.dart et address_blob.dart. Rends aesGcmSeal et aesGcmOpen dependants d'un nonce et de données associées obligatoires, avec un refus si le nonce ne fait pas 12 octets. Les appels de address_blob.dart passent les 12 zéros explicitement. Le format des blobs ne doit pas changer, aucune dépendance ajoutee, style du repo respecte. Rends chaque modif complete
 
@@ -8,9 +12,23 @@
 
 > Depuis client/, dart analyze --fatal-infos et dart test donnent la sortie ci-dessous explique la cause et la correction minimale stp
 
-> verifie que aesGcmSeal et aesGcmOpen exigent un nonce et des données associees, que la taille du nonce est controlee, que les appels de address_blob.dart passent les zeros explicitement, et que crypto_test.dart couvre les 4 cases du ticket. Signale tout ecart, et tout risque de réutilisation de nonce que je n'aurais pas couvert
+> verifie que aesGcmSeal et aesGcmOpen exigent un nonce et des données associees que la taille du nonce est controlee, que les appels de address_blob.dart passent les zeros explicitement et que crypto_test.dart couvre les 4 cases du ticket Signale tout ecart et tout risque de reuse de nonce que je n'aurais pas couvert
 
+> ma primitive AES-GCM fait confiance a son appelant alors que le nonce et la cle viendront bientot du reseau via les trames de #36
+> Une primitive qui recoit des donnees non fiables doit les valider elle-meme et echouer dans le type d'erreur du paquet
+> confirme ou contredis cette lecture avant qu'on corrige quoi que ce soit
 
+> je veux que crypto.dart applique trois invariants
+> toute erreur du paquet est une RegistryException
+> Aucune cle ni aucun nonce n'est utilise sans controle de taille
+> le message d'erreur donne la taille attendue et la taille recue sans jamais exposer la valeur
+> cherche un chemin d'appel qui violerait encore l'un de ces invariants apres ma correction
+> les tests de seal et open sont symetriques donc ils ne peuvent pas detecter un changement fait des deux cotes a la fois
+> seul un vecteur fige garantit que le format sur le reseau ne bouge pas
+> je propose un blob genere par une implementation tierce avec des graines fixes puis verifie par une deuxieme implementation independante
+> dis-moi si ce vecteur couvre vraiment le nonce et la derivation de cle et la signature et l'encodage des champs ou s'il me faut un vecteur par element
+> le zero nonce reste sur pour lesblobs prce que chaque cle derive d'une paire ephemere neuve
+> ce raisonnement ne tient pls pour une cle de session qui scelle beaucoup de trames
 ## Fix #93, refuse a hostile address blob field instead of crashing
 
 > Je travaille sur le paquet Dart pur client/ (sans Flutter, Dart 3.14, lints recommended et strict-casts), et je dois traiter le ticket #93 que je te colle ci-dessous avec address_blob.dart, registry_client.dart, codec.dart et exceptions.dart ; RegistryException est une sealed class ; est-ce que tu peux lister chaque endroit ou une donnee venant d'un contact ou du serveur peut lever une erreur qui n'est pas une RegistryException, avec la ligne, la valeur qui declenche l'erreur et l'exception obtenue, y compris les cas que le ticket ne cite pas
