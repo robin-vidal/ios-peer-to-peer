@@ -42,3 +42,12 @@ Method and rules are in [README.md](README.md).
 > J'ai besoin de tests qui fabriquent un blob correctement chiffre et signe par l'auteur attendu, mais avec une date hors des bornes de DateTime dans les deux sens, un hote en UTF-8 invalide, et un champ base64 malforme cote client ; chaque refus doit etre une ProtocolException, donc une RegistryException ; utilise expectLater pour les appels asynchrones et laisse les tests existants intacts  donne-moi les fichiers de test complets et un tableau test
 
 > Depuis client/, dart analyze --fatal-infos et dart test donnent la sortie ci-dessous ; explique la cause de chaque erreur et la correction minimale, en distinguant ce qui vient de mon code et ce qui vient de l'environnement ou du dossier depuis lequel j'ai lance la commande
+
+> mon analyse est que le vrai probleme est une regle appliquee a un seul endroit alors que trois fichiers decodent du base64 venant de l'exterieur
+> liste chaque decodage base64 de client/lib/src et dis-moi lequel n'est pas protege
+
+> je veux une seule fonction de decodage dans codec.dart a cote de hexDecode
+> elle gere base64 et base64url et echoue toujours en ProtocolException
+> remplace tous les decodages directs par cette fonction sans changer le format ni le comportement pour une entree valide
+> donne-moi une commande grep qui prouve qu'il ne reste aucun decodage direct
+> ajoute un test pour chaque appelant qui n'etait pas protege et un test pour le cas base64url

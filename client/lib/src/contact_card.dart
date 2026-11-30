@@ -31,14 +31,16 @@ class ContactCard {
       throw const ProtocolException('not a version 2 contact card');
     }
 
-    final Uint8List signingPublicKey;
-    final Uint8List agreementPublicKey;
-    try {
-      signingPublicKey = base64Url.decode(parts[2]);
-      agreementPublicKey = base64Url.decode(parts[3]);
-    } on FormatException {
-      throw const ProtocolException('contact card holds invalid base64');
-    }
+    final signingPublicKey = decodeBase64Field(
+      parts[2],
+      name: 'contact card signing key',
+      codec: base64Url,
+    );
+    final agreementPublicKey = decodeBase64Field(
+      parts[3],
+      name: 'contact card agreement key',
+      codec: base64Url,
+    );
 
     decodePublicKey(signingPublicKey);
     decodePublicKey(agreementPublicKey);

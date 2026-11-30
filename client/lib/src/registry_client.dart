@@ -1,7 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
-
 import 'address_blob.dart';
 import 'codec.dart';
 import 'contact_card.dart';
@@ -175,14 +173,6 @@ class RegistryClient {
       throw ProtocolException('expected $keyword, got "$line"');
     }
     return parts;
-  }
-}
-
-Uint8List decodeBase64Field(String text, {required String name}) {
-  try {
-    return base64.decode(text);
-  } on FormatException {
-    throw ProtocolException('the $name field is not valid base64');
   }
 }
 
