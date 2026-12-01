@@ -35,6 +35,8 @@ class SecureEnclaveSigning {
   }
 
   Future<void> biometricAuthenticate() async {
+    if (isAuth) return;
+
     try {
       final didAuthenticate = await auth.authenticate(
         localizedReason: 'Please authenticate to unlock your private key.',
