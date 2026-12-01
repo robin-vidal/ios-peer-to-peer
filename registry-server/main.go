@@ -22,8 +22,10 @@ const (
 
 	authTimeout  = 10 * time.Second
 	writeTimeout = 10 * time.Second
+	idleTimeout  = 30 * time.Minute
 
-	maxConns = 1024
+	maxConns          = 1024
+	maxConnsPerSource = 16
 
 	maxHandshakes = 10
 
@@ -67,6 +69,7 @@ func main() {
 	fmt.Printf("server: listening on %s\n", addr)
 
 	slots := make(chan struct{}, maxConns)
+	sources := newSourceLimiter(maxConnsPerSource)
 
 	var nextConn atomic.Uint64
 
@@ -77,20 +80,14 @@ func main() {
 			continue
 		}
 
-		select {
-		case slots <- struct{}{}:
-			connID := nextConn.Add(1)
-			go func() {
-				defer func() { <-slots }()
-				handleConnection(conn, reg, connID)
-			}()
-		default:
-			conn.Close()
-		}
+		connID := nextConn.Add(1)
+		admit(conn, sources, slots, func(c net.Conn) {
+			handleConnection(c, reg, connID, idleTimeout)
+		})
 	}
 }
 
-func handleConnection(conn net.Conn, reg *Registry, connID uint64) {
+func handleConnection(conn net.Conn, reg *Registry, connID uint64, idle time.Duration) {
 	defer conn.Close()
 
 	if err := conn.SetDeadline(time.Now().Add(authTimeout)); err != nil {
@@ -143,11 +140,6 @@ func handleConnection(conn net.Conn, reg *Registry, connID uint64) {
 			err = h.hello(reply, fields)
 		case "AUTH":
 			err = h.auth(reply, fields)
-			if h.authed {
-				if clearErr := conn.SetReadDeadline(time.Time{}); clearErr != nil {
-					return
-				}
-			}
 		case "PUBLISH":
 			err = doPublish(reg, reply, fields, h.id, connID)
 		case "FETCH":
@@ -160,6 +152,12 @@ func handleConnection(conn net.Conn, reg *Registry, connID uint64) {
 		}
 		if err != nil {
 			return
+		}
+
+		if h.authed {
+			if err := conn.SetReadDeadline(time.Now().Add(idle)); err != nil {
+				return
+			}
 		}
 	}
 }

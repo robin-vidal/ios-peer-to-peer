@@ -21,10 +21,16 @@ type testConn struct {
 func startConn(t *testing.T, reg *Registry, connID uint64) *testConn {
 	t.Helper()
 
+	return startConnWithIdle(t, reg, connID, idleTimeout)
+}
+
+func startConnWithIdle(t *testing.T, reg *Registry, connID uint64, idle time.Duration) *testConn {
+	t.Helper()
+
 	server, client := net.Pipe()
 	done := make(chan struct{})
 	go func() {
-		handleConnection(server, reg, connID)
+		handleConnection(server, reg, connID, idle)
 		close(done)
 	}()
 
@@ -149,5 +155,34 @@ func TestClosingTheOldConnectionKeepsTheNewConnectionsBlob(t *testing.T) {
 	}
 	if blob, ok := reg.Fetch(id, onlyOld); ok {
 		t.Fatalf("the blob only the old connection published survived its close: %q", blob)
+	}
+}
+
+func TestSilentAuthenticatedConnectionIsClosedAfterTheIdleBound(t *testing.T) {
+	c := startConnWithIdle(t, NewRegistry(), 1, 200*time.Millisecond)
+	c.authenticate(t, newTestIdentity(t))
+
+	select {
+	case <-c.done:
+	case <-time.After(testTimeout):
+		t.Fatal("a silent authenticated connection outlived the idle bound")
+	}
+}
+
+func TestEveryCommandResetsTheIdleBound(t *testing.T) {
+	c := startConnWithIdle(t, NewRegistry(), 1, 600*time.Millisecond)
+	c.authenticate(t, newTestIdentity(t))
+
+	for i := 0; i < 5; i++ {
+		time.Sleep(200 * time.Millisecond)
+		if got := c.send(t, "FETCH "+testID(2)); !strings.HasPrefix(got, "NOTFOUND") {
+			t.Fatalf("FETCH returned %q", got)
+		}
+	}
+
+	select {
+	case <-c.done:
+		t.Fatal("an active connection was closed by the idle bound")
+	default:
 	}
 }
