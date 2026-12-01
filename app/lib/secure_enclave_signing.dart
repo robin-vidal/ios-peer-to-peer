@@ -21,6 +21,8 @@ class SecureEnclaveSigning {
   final LocalAuthentication auth = LocalAuthentication();
   bool keyChanged = false;
 
+  static bool isAuth = false;
+
   Future<bool> get isAvailable async {
     final value = await _invoke('isAvailable');
     if (value is! bool) {
@@ -46,6 +48,8 @@ class SecureEnclaveSigning {
           'The user did not successfully authenticate.',
         );
       }
+
+      isAuth = true;
     } on LocalAuthException catch (e) {
       throw SecureEnclaveSigningException(
         e.code.toString(),
