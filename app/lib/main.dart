@@ -21,15 +21,14 @@ class MyApp extends StatelessWidget {
       title: 'Flutter Demo',
       theme: IOS27Theme.light(),
       darkTheme: IOS27Theme.dark(),
-      home: SafeArea(
-        child: BottomNavBar(
-          homeWidget: MyHomePage(
-            title: 'Home Page',
-            identityLoader: identityLoader,
-          ),
-          codeWidget: MyCard(200),
-          settingsWidget: Text('Settings'),
+      themeMode: ThemeMode.dark,
+      home: BottomNavBar(
+        homeWidget: MyHomePage(
+          title: 'Home Page',
+          identityLoader: identityLoader,
         ),
+        codeWidget: MyCard(188),
+        settingsWidget: Text('Settings'),
       ),
     );
   }
