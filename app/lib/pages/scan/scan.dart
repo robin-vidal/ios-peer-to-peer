@@ -1,16 +1,15 @@
-import 'dart:async';
-
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:p2pchat/data/model/contact.dart';
 import 'package:p2pchat/pages/scan/scan_view_model.dart';
 import 'package:p2pchat/theme/ios27/ios27_colors.dart';
 import 'package:p2pchat/theme/ios27/ios27_typography.dart';
-import 'package:p2pchat/utils.dart';
+import 'package:p2pchat/widgets/fingerprint_box.dart';
 import 'package:registry_client/registry_client.dart';
-import 'package:sliding_up_panel/sliding_up_panel.dart';
 
-import '../../data/model/contact.dart';
+const double _scanWindowSize = 260;
+const double _scanWindowOffset = -61;
 
 class Scan extends StatefulWidget {
   const Scan({super.key});
@@ -23,13 +22,48 @@ class _ScanState extends State<Scan> {
   final ScanViewModel scanViewModel = ScanViewModel();
   final MobileScannerController controller = MobileScannerController();
 
+  bool _sheetOpen = false;
+
   @override
   void initState() {
     super.initState();
-    unawaited(controller.start());
+    scanViewModel.addListener(_onScanViewModelChanged);
   }
 
-  void _addContact(BuildContext context) async {
+  @override
+  void dispose() {
+    scanViewModel.removeListener(_onScanViewModelChanged);
+    scanViewModel.dispose();
+    controller.dispose();
+    super.dispose();
+  }
+
+  void _onScanViewModelChanged() {
+    if (_sheetOpen || scanViewModel.scannedFingerprint == null) {
+      return;
+    }
+
+    _sheetOpen = true;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: IOS27Colors.darkBackgroundSecondary,
+      barrierColor: const Color(0xCC000000),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(10)),
+      ),
+      builder: (sheetContext) => _NewContactSheet(
+        scanViewModel: scanViewModel,
+        card: ContactCard.fromDB(scanViewModel.scannedFingerprint!),
+        onAdd: () => _addContact(sheetContext),
+      ),
+    ).whenComplete(() {
+      _sheetOpen = false;
+      scanViewModel.handleCancel();
+    });
+  }
+
+  Future<void> _addContact(BuildContext sheetContext) async {
     if (scanViewModel.scannedFingerprint == null) {
       return;
     }
@@ -57,205 +91,349 @@ class _ScanState extends State<Scan> {
         fontSize: 16.0,
       );
 
-      if (context.mounted) {
+      if (sheetContext.mounted) {
+        Navigator.of(sheetContext).pop();
+      }
+      if (mounted) {
         Navigator.of(context).pop();
       }
     }
   }
 
-  Widget _buildBackground() {
+  Widget _buildHeader() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: SizedBox(
+        height: 44,
+        child: Stack(
+          children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: GestureDetector(
+                onTap: () {
+                  Navigator.of(context).pop();
+                },
+                child: Text(
+                  'Cancel',
+                  style: IOS27Typography.body.copyWith(
+                    color: IOS27Colors.darkLabelPrimary,
+                  ),
+                ),
+              ),
+            ),
+            Align(
+              alignment: Alignment.center,
+              child: Text(
+                'Scan Contact',
+                style: IOS27Typography.bodyEmphasized.copyWith(
+                  color: IOS27Colors.darkLabelPrimary,
+                ),
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: GestureDetector(
+                onTap: controller.toggleTorch,
+                child: const Icon(
+                  Icons.flashlight_on,
+                  size: 24,
+                  color: IOS27Colors.grayWhite,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHint() {
+    return Column(
+      children: [
+        Text(
+          'Point at Your Contact’s Code',
+          textAlign: TextAlign.center,
+          style: IOS27Typography.title2Emphasized.copyWith(
+            color: IOS27Colors.darkLabelPrimary,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          'Both phones need to be in the same room.',
+          textAlign: TextAlign.center,
+          style: IOS27Typography.subheadline.copyWith(
+            color: IOS27Colors.darkLabelSecondary,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFooter() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'The camera is only used to read contact codes.\nNothing is stored or uploaded.',
+          textAlign: TextAlign.center,
+          style: IOS27Typography.footnote.copyWith(
+            color: IOS27Colors.darkLabelSecondary,
+          ),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 50,
+          child: ElevatedButton(
+            onPressed: () {
+              Navigator.of(context).pop();
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: IOS27Colors.darkBackgroundTertiary,
+              foregroundColor: IOS27Colors.grayWhite,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            child: Text('Show My Card', style: IOS27Typography.bodyEmphasized),
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final scanWindow = Rect.fromCenter(
-      center: MediaQuery.sizeOf(context).center(const Offset(0, -50)),
-      width: 200,
-      height: 200,
+      center: MediaQuery.sizeOf(
+        context,
+      ).center(const Offset(0, _scanWindowOffset)),
+      width: _scanWindowSize,
+      height: _scanWindowSize,
     );
 
+    return Scaffold(
+      backgroundColor: IOS27Colors.darkBackgroundPrimary,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: MobileScanner(
+              controller: controller,
+              onDetect: scanViewModel.handleBarcode,
+              scanWindow: scanWindow,
+              fit: BoxFit.cover,
+            ),
+          ),
+          Positioned.fill(
+            child: CustomPaint(painter: _ScanFramePainter(scanWindow)),
+          ),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: SafeArea(bottom: false, child: _buildHeader()),
+          ),
+          Positioned(
+            top: scanWindow.bottom + 26,
+            left: 20,
+            right: 20,
+            child: _buildHint(),
+          ),
+          Positioned(
+            left: 20,
+            right: 20,
+            bottom: 0,
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: _buildFooter(),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ScanFramePainter extends CustomPainter {
+  const _ScanFramePainter(this.window);
+
+  final Rect window;
+
+  static const double _arm = 48;
+  static const double _radius = 20;
+  static const Radius _corner = Radius.circular(_radius);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = IOS27Colors.grayWhite
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.round;
+
+    final path = Path()
+      ..moveTo(window.left, window.top + _arm)
+      ..lineTo(window.left, window.top + _radius)
+      ..arcToPoint(
+        Offset(window.left + _radius, window.top),
+        radius: _corner,
+      )
+      ..lineTo(window.left + _arm, window.top)
+      ..moveTo(window.right - _arm, window.top)
+      ..lineTo(window.right - _radius, window.top)
+      ..arcToPoint(
+        Offset(window.right, window.top + _radius),
+        radius: _corner,
+      )
+      ..lineTo(window.right, window.top + _arm)
+      ..moveTo(window.right, window.bottom - _arm)
+      ..lineTo(window.right, window.bottom - _radius)
+      ..arcToPoint(
+        Offset(window.right - _radius, window.bottom),
+        radius: _corner,
+      )
+      ..lineTo(window.right - _arm, window.bottom)
+      ..moveTo(window.left + _arm, window.bottom)
+      ..lineTo(window.left + _radius, window.bottom)
+      ..arcToPoint(
+        Offset(window.left, window.bottom - _radius),
+        radius: _corner,
+      )
+      ..lineTo(window.left, window.bottom - _arm);
+
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(_ScanFramePainter oldDelegate) =>
+      oldDelegate.window != window;
+}
+
+class _NewContactSheet extends StatelessWidget {
+  const _NewContactSheet({
+    required this.scanViewModel,
+    required this.card,
+    required this.onAdd,
+  });
+
+  final ScanViewModel scanViewModel;
+  final ContactCard card;
+  final VoidCallback onAdd;
+
+  static final TextStyle _secondaryFootnote = IOS27Typography.footnote.copyWith(
+    color: IOS27Colors.darkLabelSecondary,
+  );
+
+  Widget _buildGrabber() {
     return Center(
+      child: Container(
+        width: 36,
+        height: 5,
+        decoration: BoxDecoration(
+          color: IOS27Colors.darkLabelTertiary,
+          borderRadius: BorderRadius.circular(2.5),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader(BuildContext context) {
+    return SizedBox(
+      height: 44,
       child: Stack(
         children: [
-          scanViewModel.scannedFingerprint == null
-              ? Stack(
-                  children: [
-                    MobileScanner(
-                      controller: controller,
-                      onDetect: scanViewModel.handleBarcode,
-                      scanWindow: scanWindow,
-                      fit: BoxFit.contain,
-                    ),
-                    ScanWindowOverlay(
-                      controller: controller,
-                      scanWindow: scanWindow,
-                      borderRadius: BorderRadius.circular(25),
-                      borderStrokeCap: StrokeCap.round,
-                      borderStrokeJoin: StrokeJoin.bevel,
-                      borderStyle: PaintingStyle.stroke,
-                    ),
-                  ],
-                )
-              : Placeholder(),
-          Column(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Stack(
-                children: [
-                  Align(
-                    alignment: AlignmentGeometry.centerLeft,
-                    child: TextButton(
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                      },
-                      style: Theme.of(context).textButtonTheme.style!.copyWith(
-                        foregroundColor: WidgetStateColor.resolveWith(
-                          (states) => IOS27Colors.grayWhite,
-                        ),
-                      ),
-                      child: Text('Cancel'),
-                    ),
-                  ),
-                  Align(
-                    alignment: AlignmentGeometry.center,
-                    child: Text(
-                      'Scan Contact',
-                      style: IOS27Typography.title2Emphasized,
-                    ),
-                  ),
-                  Align(
-                    alignment: AlignmentGeometry.centerRight,
-                    child: TextButton.icon(
-                      label: Text(''),
-                      onPressed: () {
-                        controller.toggleTorch();
-                      },
-                      icon: Icon(Icons.flashlight_on, color: IOS27Colors.gray),
-                    ),
-                  ),
-                ],
+          Align(
+            alignment: Alignment.centerLeft,
+            child: GestureDetector(
+              onTap: () {
+                Navigator.of(context).pop();
+              },
+              child: Text(
+                'Cancel',
+                style: IOS27Typography.body.copyWith(color: IOS27Colors.blue),
               ),
-
-              Column(
-                spacing: 8.0,
-                children: [
-                  Text(
-                    'Point at Your Contact\'s Code',
-                    style: IOS27Typography.body,
-                  ),
-                  Text(
-                    'Both phones need to be in the same room.',
-                    style: IOS27Typography.body.copyWith(
-                      color: IOS27Colors.darkLabelSecondary,
-                    ),
-                  ),
-                  Text(
-                    'The camera is only used to read contact codes.\nNothing is stored or uploaded.',
-                    style: IOS27Typography.body.copyWith(
-                      color: IOS27Colors.darkLabelSecondary,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                      },
-                      style: Theme.of(context).elevatedButtonTheme.style!
-                          .copyWith(
-                            backgroundColor: WidgetStateColor.resolveWith(
-                              (states) => IOS27Colors.darkFillSecondary,
-                            ),
-                          ),
-                      child: Text('Show My Card', style: IOS27Typography.body),
-                    ),
-                  ),
-                ],
+            ),
+          ),
+          Align(
+            alignment: Alignment.center,
+            child: Text(
+              'New Contact',
+              style: IOS27Typography.bodyEmphasized.copyWith(
+                color: IOS27Colors.darkLabelPrimary,
               ),
-            ],
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: GestureDetector(
+              onTap: onAdd,
+              child: Text(
+                'Add',
+                style: IOS27Typography.body.copyWith(color: IOS27Colors.blue),
+              ),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildModal(String newFingerprint) {
-    final newContactCart = ContactCard.fromDB(newFingerprint);
-    return Padding(
-      padding: EdgeInsets.only(left: 8.0, right: 8.0),
-      child: Column(
-        spacing: 16,
-        children: [
-          Stack(
-            children: [
-              Align(
-                alignment: AlignmentGeometry.centerLeft,
-                child: TextButton(
-                  onPressed: scanViewModel.handleCancel,
-                  child: Text('Cancel'),
-                ),
-              ),
-              Align(
-                alignment: AlignmentGeometry.center,
-                child: Text('New Contact', style: IOS27Typography.body),
-              ),
-              Align(
-                alignment: AlignmentGeometry.centerRight,
-                child: TextButton(
-                  onPressed: () {
-                    _addContact(context);
-                  },
-                  child: Text('Add', style: IOS27Typography.body),
-                ),
-              ),
-            ],
+  Widget _buildAvatar(String name) {
+    return Center(
+      child: Container(
+        width: 64,
+        height: 64,
+        alignment: Alignment.center,
+        decoration: const BoxDecoration(
+          color: IOS27Colors.gray,
+          shape: BoxShape.circle,
+        ),
+        child: Text(
+          name.isEmpty ? '' : name.substring(0, 1).toUpperCase(),
+          style: IOS27Typography.title1Emphasized.copyWith(
+            color: IOS27Colors.grayWhite,
           ),
-          Container(
-            padding: EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              border: Border.all(color: Colors.transparent),
-              borderRadius: BorderRadius.circular(25),
-              color: IOS27Colors.darkFillPrimary,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNameRow() {
+    return Container(
+      height: 46,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: BoxDecoration(
+        color: IOS27Colors.darkBackgroundTertiary,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 78,
+            child: Text(
+              'Name',
+              style: IOS27Typography.body.copyWith(
+                color: IOS27Colors.darkLabelPrimary,
+              ),
             ),
+          ),
+          Expanded(
             child: TextField(
               keyboardType: TextInputType.text,
-              decoration: InputDecoration(
-                label: Text('Name', style: IOS27Typography.body),
+              cursorColor: IOS27Colors.blue,
+              style: IOS27Typography.body.copyWith(
+                color: IOS27Colors.darkLabelPrimary,
+              ),
+              decoration: const InputDecoration(
+                border: InputBorder.none,
+                isDense: true,
+                contentPadding: EdgeInsets.zero,
               ),
               onChanged: scanViewModel.onNameTextChange,
-              // style: IOS27Typography.body,
-            ),
-          ),
-          Column(
-            children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'THEIR FINGERPRINT',
-                  style: IOS27Typography.body.copyWith(
-                    color: IOS27Colors.darkLabelSecondary,
-                  ),
-                ),
-              ),
-              Container(
-                padding: EdgeInsets.only(left: 8.0, right: 8.0),
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  border: Border.all(color: Colors.transparent),
-                  borderRadius: BorderRadius.all(Radius.circular(10)),
-                  color: IOS27Colors.darkFillPrimary,
-                ),
-                child: Text(
-                  groupCharacters(
-                    newContactCart.id.substring(0, 16),
-                    4,
-                  ).toUpperCase(),
-                  style: IOS27Typography.body.copyWith(fontSize: 28),
-                ),
-              ),
-            ],
-          ),
-          Text(
-            'Check that it matches the code on their screen before you add them.',
-            style: IOS27Typography.body.copyWith(
-              color: IOS27Colors.darkLabelSecondary,
             ),
           ),
         ],
@@ -265,27 +443,61 @@ class _ScanState extends State<Scan> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: scanViewModel,
-      builder: (context, child) {
-        final Widget widget;
-
-        if (scanViewModel.scannedFingerprint != null) {
-          widget = SlidingUpPanel(
-            body: _buildBackground(),
-            panel: _buildModal(scanViewModel.scannedFingerprint!),
-            color: IOS27Colors.darkBackgroundGroupedSecondary,
-            borderRadius: BorderRadius.only(
-              topLeft: Radius.circular(24),
-              topRight: Radius.circular(24),
-            ),
+    return FractionallySizedBox(
+      heightFactor: 0.59,
+      child: ListenableBuilder(
+        listenable: scanViewModel,
+        builder: (context, child) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: 5),
+              _buildGrabber(),
+              const SizedBox(height: 4),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: _buildHeader(context),
+              ),
+              const SizedBox(height: 12),
+              _buildAvatar(scanViewModel.nameText),
+              const SizedBox(height: 10),
+              Text(
+                'New card, never seen before',
+                textAlign: TextAlign.center,
+                style: IOS27Typography.subheadline.copyWith(
+                  color: IOS27Colors.darkLabelSecondary,
+                ),
+              ),
+              const SizedBox(height: 22),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: _buildNameRow(),
+              ),
+              const SizedBox(height: 22),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 32),
+                child: Text('THEIR FINGERPRINT', style: _secondaryFootnote),
+              ),
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: FingerprintBox(
+                  card.id,
+                  color: IOS27Colors.darkBackgroundTertiary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 32),
+                child: Text(
+                  'Check that it matches the code on their screen before you add them.',
+                  style: _secondaryFootnote,
+                ),
+              ),
+            ],
           );
-        } else {
-          widget = _buildBackground();
-        }
-
-        return widget;
-      },
+        },
+      ),
     );
   }
 }

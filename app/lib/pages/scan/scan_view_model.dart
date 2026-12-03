@@ -10,6 +10,10 @@ class ScanViewModel extends ChangeNotifier {
   String get nameText => _nameText;
 
   void handleBarcode(BarcodeCapture barcodes) {
+    if (_scannedFingerprint != null) {
+      return;
+    }
+
     final barcode = barcodes.barcodes.firstOrNull;
     if (barcode != null) {
       final code = barcode.rawValue;
@@ -37,5 +41,7 @@ class ScanViewModel extends ChangeNotifier {
 
   void onNameTextChange(String newName) {
     _nameText = newName;
+
+    notifyListeners();
   }
 }
