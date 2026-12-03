@@ -11,8 +11,8 @@ class FingerprintBox extends StatelessWidget {
   static const TextStyle _monospace = TextStyle(
     fontFamily: 'Menlo',
     fontFamilyFallback: <String>['Courier'],
-    fontSize: 22,
-    height: 26 / 22,
+    fontSize: 23,
+    height: 26 / 23,
     fontWeight: FontWeight.w500,
     color: IOS27Colors.darkLabelPrimary,
   );

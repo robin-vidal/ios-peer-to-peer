@@ -2,6 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:p2pchat/theme/ios27/ios27_colors.dart';
 import 'package:p2pchat/theme/ios27/ios27_typography.dart';
 
+const Color _barBackground = Color(0xFF161618);
+const Color _barSeparator = Color(0xFF2C2C2E);
+const Color _accent = Color(0xFF409CFF);
+
 class BottomNavBar extends StatefulWidget {
   const BottomNavBar({
     required this.homeWidget,
@@ -19,8 +23,6 @@ class BottomNavBar extends StatefulWidget {
 }
 
 class _BottomNavBarState extends State<BottomNavBar> {
-  _BottomNavBarState();
-
   int _selectedIndex = 0;
 
   void _onItemTapped(int index) {
@@ -29,9 +31,28 @@ class _BottomNavBarState extends State<BottomNavBar> {
     });
   }
 
+  Widget _buildItem(int index, IconData icon, String label) {
+    final color = index == _selectedIndex ? _accent : IOS27Colors.gray;
+
+    return Expanded(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _onItemTapped(index),
+        child: Column(
+          children: [
+            const SizedBox(height: 3.5),
+            Icon(icon, size: 28, color: color),
+            const SizedBox(height: 1),
+            Text(label, style: IOS27Typography.caption2.copyWith(color: color)),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    List<Widget> widgetOptions = <Widget>[
+    final List<Widget> widgetOptions = <Widget>[
       widget.homeWidget,
       widget.codeWidget,
       widget.settingsWidget,
@@ -43,35 +64,28 @@ class _BottomNavBarState extends State<BottomNavBar> {
         bottom: false,
         child: widgetOptions.elementAt(_selectedIndex),
       ),
-      bottomNavigationBar: DecoratedBox(
-        decoration: const BoxDecoration(
-          border: Border(
-            top: BorderSide(color: IOS27Colors.darkSeparatorOpaque, width: 0.5),
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 0.5, child: ColoredBox(color: _barSeparator)),
+          ColoredBox(
+            color: _barBackground,
+            child: SafeArea(
+              top: false,
+              child: SizedBox(
+                height: 49,
+                child: Row(
+                  children: [
+                    _buildItem(0, Icons.chat_bubble_outline_rounded, 'Chats'),
+                    _buildItem(1, Icons.qr_code, 'My Card'),
+                    _buildItem(2, Icons.settings_outlined, 'Settings'),
+                  ],
+                ),
+              ),
+            ),
           ),
-        ),
-        child: BottomNavigationBar(
-          type: BottomNavigationBarType.fixed,
-          backgroundColor: IOS27Colors.darkBackgroundSecondary,
-          elevation: 0,
-          iconSize: 24,
-          selectedItemColor: IOS27Colors.blue,
-          unselectedItemColor: IOS27Colors.gray,
-          selectedLabelStyle: IOS27Typography.caption2,
-          unselectedLabelStyle: IOS27Typography.caption2,
-          items: const <BottomNavigationBarItem>[
-            BottomNavigationBarItem(
-              icon: Icon(Icons.chat_bubble_outline_rounded),
-              label: 'Chats',
-            ),
-            BottomNavigationBarItem(icon: Icon(Icons.qr_code), label: 'My Card'),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.settings_outlined),
-              label: 'Settings',
-            ),
-          ],
-          currentIndex: _selectedIndex,
-          onTap: _onItemTapped,
-        ),
+        ],
       ),
     );
   }

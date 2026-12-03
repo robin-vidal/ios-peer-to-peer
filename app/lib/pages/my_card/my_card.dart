@@ -8,6 +8,9 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:registry_client/registry_client.dart';
 import 'package:share_plus/share_plus.dart';
 
+const Color _accent = Color(0xFF409CFF);
+const Color _buttonFill = Color(0xFF0071E3);
+
 class MyCard extends StatefulWidget {
   const MyCard(this.qrSize, {super.key});
 
@@ -50,12 +53,12 @@ class _MyCardState extends State<MyCard> {
       height: 50,
       child: ElevatedButton(
         onPressed: () {
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (context) => const Scan()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute<void>(builder: (context) => const Scan()));
         },
         style: ElevatedButton.styleFrom(
-          backgroundColor: IOS27Colors.blue,
+          backgroundColor: _buttonFill,
           foregroundColor: IOS27Colors.grayWhite,
           elevation: 0,
           shape: RoundedRectangleBorder(
@@ -82,7 +85,7 @@ class _MyCardState extends State<MyCard> {
         final identity = snapshot.data;
 
         return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 11, 16, 24),
+          padding: const EdgeInsets.fromLTRB(16, 22, 16, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -99,23 +102,19 @@ class _MyCardState extends State<MyCard> {
                       );
                     }
                   },
-                  child: const Icon(
-                    Icons.ios_share,
-                    size: 24,
-                    color: IOS27Colors.blue,
-                  ),
+                  child: const Icon(Icons.ios_share, size: 24, color: _accent),
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 13.5),
               Text(
                 'My Card',
                 style: IOS27Typography.largeTitleEmphasized.copyWith(
                   color: IOS27Colors.darkLabelPrimary,
                 ),
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 19.5),
               Center(child: _buildQrCard(identity)),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12.5),
               Text(
                 'Show this code to your contact while you are standing together.',
                 textAlign: TextAlign.center,
@@ -123,17 +122,17 @@ class _MyCardState extends State<MyCard> {
                   color: IOS27Colors.darkLabelSecondary,
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 23.5),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Text('FINGERPRINT', style: _secondaryFootnote),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4.5),
               FingerprintBox(
                 identity?.id,
                 color: IOS27Colors.darkBackgroundSecondary,
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 7),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Text(
@@ -141,7 +140,7 @@ class _MyCardState extends State<MyCard> {
                   style: _secondaryFootnote,
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 24.5),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: _buildScanButton(),

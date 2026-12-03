@@ -8,7 +8,9 @@ import 'package:p2pchat/theme/ios27/ios27_typography.dart';
 import 'package:p2pchat/widgets/fingerprint_box.dart';
 import 'package:registry_client/registry_client.dart';
 
-const double _scanWindowSize = 260;
+const Color _background = Color(0xFF121214);
+
+const double _scanWindowSize = 256;
 const double _scanWindowOffset = -61;
 
 class Scan extends StatefulWidget {
@@ -48,7 +50,8 @@ class _ScanState extends State<Scan> {
       context: context,
       isScrollControlled: true,
       backgroundColor: IOS27Colors.darkBackgroundSecondary,
-      barrierColor: const Color(0xCC000000),
+      barrierColor: const Color(0x73000000),
+      showDragHandle: false,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(10)),
       ),
@@ -102,7 +105,7 @@ class _ScanState extends State<Scan> {
 
   Widget _buildHeader() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: SizedBox(
         height: 44,
         child: Stack(
@@ -153,11 +156,11 @@ class _ScanState extends State<Scan> {
         Text(
           'Point at Your Contact’s Code',
           textAlign: TextAlign.center,
-          style: IOS27Typography.title2Emphasized.copyWith(
+          style: IOS27Typography.title3Emphasized.copyWith(
             color: IOS27Colors.darkLabelPrimary,
           ),
         ),
-        const SizedBox(height: 2),
+        const SizedBox(height: 5),
         Text(
           'Both phones need to be in the same room.',
           textAlign: TextAlign.center,
@@ -206,15 +209,14 @@ class _ScanState extends State<Scan> {
   @override
   Widget build(BuildContext context) {
     final scanWindow = Rect.fromCenter(
-      center: MediaQuery.sizeOf(
-        context,
-      ).center(const Offset(0, _scanWindowOffset)),
+      center: MediaQuery.sizeOf(context)
+          .center(const Offset(0, _scanWindowOffset)),
       width: _scanWindowSize,
       height: _scanWindowSize,
     );
 
     return Scaffold(
-      backgroundColor: IOS27Colors.darkBackgroundPrimary,
+      backgroundColor: _background,
       body: Stack(
         children: [
           Positioned.fill(
@@ -235,7 +237,7 @@ class _ScanState extends State<Scan> {
             child: SafeArea(bottom: false, child: _buildHeader()),
           ),
           Positioned(
-            top: scanWindow.bottom + 26,
+            top: scanWindow.bottom + 30,
             left: 20,
             right: 20,
             child: _buildHint(),
@@ -263,8 +265,8 @@ class _ScanFramePainter extends CustomPainter {
 
   final Rect window;
 
-  static const double _arm = 48;
-  static const double _radius = 20;
+  static const double _arm = 44;
+  static const double _radius = 18;
   static const Radius _corner = Radius.circular(_radius);
 
   @override
@@ -278,17 +280,11 @@ class _ScanFramePainter extends CustomPainter {
     final path = Path()
       ..moveTo(window.left, window.top + _arm)
       ..lineTo(window.left, window.top + _radius)
-      ..arcToPoint(
-        Offset(window.left + _radius, window.top),
-        radius: _corner,
-      )
+      ..arcToPoint(Offset(window.left + _radius, window.top), radius: _corner)
       ..lineTo(window.left + _arm, window.top)
       ..moveTo(window.right - _arm, window.top)
       ..lineTo(window.right - _radius, window.top)
-      ..arcToPoint(
-        Offset(window.right, window.top + _radius),
-        radius: _corner,
-      )
+      ..arcToPoint(Offset(window.right, window.top + _radius), radius: _corner)
       ..lineTo(window.right, window.top + _arm)
       ..moveTo(window.right, window.bottom - _arm)
       ..lineTo(window.right, window.bottom - _radius)
@@ -429,6 +425,7 @@ class _NewContactSheet extends StatelessWidget {
                 color: IOS27Colors.darkLabelPrimary,
               ),
               decoration: const InputDecoration(
+                filled: false,
                 border: InputBorder.none,
                 isDense: true,
                 contentPadding: EdgeInsets.zero,
@@ -443,8 +440,8 @@ class _NewContactSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FractionallySizedBox(
-      heightFactor: 0.59,
+    return SizedBox(
+      height: 500,
       child: ListenableBuilder(
         listenable: scanViewModel,
         builder: (context, child) {
@@ -460,7 +457,7 @@ class _NewContactSheet extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               _buildAvatar(scanViewModel.nameText),
-              const SizedBox(height: 10),
+              const SizedBox(height: 9),
               Text(
                 'New card, never seen before',
                 textAlign: TextAlign.center,
@@ -473,7 +470,7 @@ class _NewContactSheet extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: _buildNameRow(),
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 23),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 32),
                 child: Text('THEIR FINGERPRINT', style: _secondaryFootnote),
