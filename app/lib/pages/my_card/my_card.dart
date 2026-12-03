@@ -3,145 +3,154 @@ import 'package:p2pchat/app_identity.dart';
 import 'package:p2pchat/pages/scan/scan.dart';
 import 'package:p2pchat/theme/ios27/ios27_colors.dart';
 import 'package:p2pchat/theme/ios27/ios27_typography.dart';
-import 'package:p2pchat/utils.dart';
+import 'package:p2pchat/widgets/fingerprint_box.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:registry_client/registry_client.dart';
 import 'package:share_plus/share_plus.dart';
 
-class MyCard extends StatelessWidget {
+class MyCard extends StatefulWidget {
   const MyCard(this.qrSize, {super.key});
 
   final double qrSize;
 
   @override
-  Widget build(BuildContext context) {
-    Future<Identity> idFunc() async {
-      final identity = await createAppIdentity();
-      return identity;
-    }
+  State<MyCard> createState() => _MyCardState();
+}
 
-    return FutureBuilder(
-      future: idFunc(),
+class _MyCardState extends State<MyCard> {
+  late final Future<Identity> _identity = createAppIdentity();
+
+  static final TextStyle _secondaryFootnote = IOS27Typography.footnote.copyWith(
+    color: IOS27Colors.darkLabelSecondary,
+  );
+
+  Widget _buildQrCard(Identity? identity) {
+    return Container(
+      width: widget.qrSize + 32,
+      height: widget.qrSize + 32,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: IOS27Colors.grayWhite,
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: identity == null
+          ? const SizedBox.shrink()
+          : QrImageView(
+              data: identity.card.toDB(),
+              size: widget.qrSize,
+              version: QrVersions.auto,
+              backgroundColor: IOS27Colors.grayWhite,
+              padding: EdgeInsets.zero,
+            ),
+    );
+  }
+
+  Widget _buildScanButton() {
+    return SizedBox(
+      height: 50,
+      child: ElevatedButton(
+        onPressed: () {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (context) => const Scan()),
+          );
+        },
+        style: ElevatedButton.styleFrom(
+          backgroundColor: IOS27Colors.blue,
+          foregroundColor: IOS27Colors.grayWhite,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+        child: Row(
+          spacing: 8,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.photo_camera_outlined, size: 22),
+            Text('Scan a Contact', style: IOS27Typography.bodyEmphasized),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Identity>(
+      future: _identity,
       builder: (context, snapshot) {
-        return Center(
+        final identity = snapshot.data;
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 11, 16, 24),
           child: Column(
-            spacing: 16.0,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Align(
-                alignment: Alignment.topRight,
+                alignment: Alignment.centerRight,
                 child: GestureDetector(
                   onTap: () {
-                    if (snapshot.hasData) {
+                    if (identity != null) {
                       SharePlus.instance.share(
                         ShareParams(
-                          text: snapshot.data!.card.toDB(),
+                          text: identity.card.toDB(),
                           title: 'Share your ID',
                         ),
                       );
                     }
                   },
-                  child: Icon(
-                    Icons.ios_share_outlined,
+                  child: const Icon(
+                    Icons.ios_share,
+                    size: 24,
                     color: IOS27Colors.blue,
                   ),
                 ),
               ),
-              Align(
-                alignment: Alignment.topLeft,
-                child: Text(
-                  'My Card',
-                  style: IOS27Typography.largeTitleEmphasized,
+              const SizedBox(height: 10),
+              Text(
+                'My Card',
+                style: IOS27Typography.largeTitleEmphasized.copyWith(
+                  color: IOS27Colors.darkLabelPrimary,
                 ),
               ),
-              snapshot.hasData
-                  ? QrImageView(
-                      data: snapshot.data!.card.toDB(),
-                      size: qrSize,
-                      version: QrVersions.auto,
-                      backgroundColor: IOS27Colors.grayWhite,
-                    )
-                  : Text('Loading QR Code...', style: IOS27Typography.body),
+              const SizedBox(height: 22),
+              Center(child: _buildQrCard(identity)),
+              const SizedBox(height: 14),
               Text(
-                'Show this code to your contact while you are standing together',
-                style: IOS27Typography.body.copyWith(
+                'Show this code to your contact while you are standing together.',
+                textAlign: TextAlign.center,
+                style: IOS27Typography.subheadline.copyWith(
                   color: IOS27Colors.darkLabelSecondary,
                 ),
-                textAlign: TextAlign.center,
               ),
-              Align(
-                alignment: Alignment.centerLeft,
+              const SizedBox(height: 24),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text('FINGERPRINT', style: _secondaryFootnote),
+              ),
+              const SizedBox(height: 6),
+              FingerprintBox(
+                identity?.id,
+                color: IOS27Colors.darkBackgroundSecondary,
+              ),
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Text(
-                  'FINGERPRINT',
-                  style: IOS27Typography.body.copyWith(
-                    color: IOS27Colors.darkLabelSecondary,
-                  ),
+                  'The first 16 characters of your ID. Read them out loud so your contact can compare.',
+                  style: _secondaryFootnote,
                 ),
               ),
-              Container(
-                padding: EdgeInsets.only(left: 8.0, right: 8.0),
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  border: Border.all(color: Colors.transparent),
-                  borderRadius: BorderRadius.all(Radius.circular(10)),
-                  color: IOS27Colors.darkFillPrimary,
-                ),
-                child: FittedBox(
-                  fit: BoxFit.fitWidth,
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: snapshot.hasData
-                        ? Text(
-                            groupCharacters(
-                              snapshot.data!.id.substring(0, 16),
-                              4,
-                            ).toUpperCase(),
-                            style: IOS27Typography.body,
-                          )
-                        : Text('Loading fingerprint...'),
-                  ),
-                ),
+              const SizedBox(height: 24),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: _buildScanButton(),
               ),
-              Text(
-                'The first 16 characters of your ID. Read them out loud so your contact can compare.',
-                style: IOS27Typography.body.copyWith(
-                  color: IOS27Colors.darkLabelSecondary,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (context) {
-                        return SafeArea(child: Scaffold(body: Scan()));
-                      },
-                    ),
-                  );
-                },
-                style: ElevatedButton.styleFrom(
-                  minimumSize: Size.fromHeight(40),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                ),
-                child: Row(
-                  spacing: 8,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.camera_alt, color: IOS27Colors.grayWhite),
-                    Text(
-                      'Scan a Contact',
-                      style: Theme.of(context).textTheme.bodyLarge,
-                    ),
-                  ],
-                ),
-              ),
+              const SizedBox(height: 12),
               Text(
                 'Your card holds two public keys and nothing else. It is safe to show, photograph or print.',
-                style: IOS27Typography.body.copyWith(
-                  color: IOS27Colors.darkLabelSecondary,
-                ),
                 textAlign: TextAlign.center,
+                style: _secondaryFootnote,
               ),
             ],
           ),
