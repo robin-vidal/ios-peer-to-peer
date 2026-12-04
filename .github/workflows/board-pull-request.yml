@@ -1,0 +1,122 @@
+name: board-pull-request
+
+# Moves every open issue a pull request closes, read from its closing
+# references, to the status that matches the pull request: In progress while
+# it is a draft, In review once it is ready. Merging is left to the built-in
+# "Pull request merged" workflow of the project.
+
+on:
+  pull_request:
+    types: [opened, reopened, edited, ready_for_review, converted_to_draft]
+
+# The board belongs to a user account, which GITHUB_TOKEN cannot write to.
+# Every call goes through the PROJECT_TOKEN secret instead. A pull request from
+# a fork gets no secret: contributors push their branches to this repository.
+permissions: {}
+
+concurrency:
+  group: board-pull-request-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+env:
+  PROJECT_OWNER: robin-vidal
+  PROJECT_NUMBER: 7
+  DRAFT_STATUS: In progress
+  READY_STATUS: In review
+
+jobs:
+  follow:
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - name: Move the closed issues to the matching status
+        env:
+          GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+        run: |
+          set -euo pipefail
+          DRY_RUN="${DRY_RUN:-false}"
+
+          if [ "$PR_DRAFT" = "true" ]; then
+            target="$DRAFT_STATUS"
+          else
+            target="$READY_STATUS"
+          fi
+
+          project=$(gh api graphql \
+            -f login="$PROJECT_OWNER" -F number="$PROJECT_NUMBER" \
+            -f query='
+              query($login: String!, $number: Int!) {
+                user(login: $login) {
+                  projectV2(number: $number) {
+                    id
+                    field(name: "Status") {
+                      ... on ProjectV2SingleSelectField { id options { id name } }
+                    }
+                  }
+                }
+              }' \
+            --jq '.data.user.projectV2')
+
+          project_id=$(jq -r '.id' <<<"$project")
+          field_id=$(jq -r '.field.id' <<<"$project")
+          option_id=$(jq -r --arg s "$target" '.field.options[] | select(.name == $s) | .id' <<<"$project")
+          if [ -z "$option_id" ]; then
+            echo "::error::no status named $target on the board"
+            exit 1
+          fi
+
+          # One line per open issue the pull request closes: node id, then number.
+          issues=$(gh api graphql \
+            -f owner="${REPO%%/*}" -f name="${REPO##*/}" -F number="$PR_NUMBER" \
+            -f query='
+              query($owner: String!, $name: String!, $number: Int!) {
+                repository(owner: $owner, name: $name) {
+                  pullRequest(number: $number) {
+                    closingIssuesReferences(first: 50) {
+                      nodes { id number state }
+                    }
+                  }
+                }
+              }' \
+            --jq '.data.repository.pullRequest.closingIssuesReferences.nodes[]
+                  | select(.state == "OPEN") | "\(.id) \(.number)"')
+
+          if [ -z "$issues" ]; then
+            echo "Pull request #$PR_NUMBER closes no open issue." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "Dry run, would move to $target:" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Moved to $target:" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+          while read -r issue_id number; do
+            if [ "$DRY_RUN" != "true" ]; then
+              # Adding an issue already on the board returns its existing item.
+              item_id=$(gh api graphql \
+                -f project="$project_id" -f content="$issue_id" \
+                -f query='
+                  mutation($project: ID!, $content: ID!) {
+                    addProjectV2ItemById(input: { projectId: $project, contentId: $content }) {
+                      item { id }
+                    }
+                  }' \
+                --jq '.data.addProjectV2ItemById.item.id')
+              gh api graphql \
+                -f project="$project_id" -f item="$item_id" \
+                -f field="$field_id" -f option="$option_id" \
+                -f query='
+                  mutation($project: ID!, $item: ID!, $field: ID!, $option: String!) {
+                    updateProjectV2ItemFieldValue(input: {
+                      projectId: $project, itemId: $item, fieldId: $field,
+                      value: { singleSelectOptionId: $option }
+                    }) { projectV2Item { id } }
+                  }' >/dev/null
+            fi
+            echo "- #$number" | tee -a "$GITHUB_STEP_SUMMARY"
+          done <<<"$issues"
