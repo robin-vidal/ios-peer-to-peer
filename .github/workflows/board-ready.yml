@@ -39,10 +39,10 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run || false }}
           REPO: ${{ github.repository }}
         run: |
-          # The GraphQL variables sit in single quotes on purpose.
-          # shellcheck disable=SC2016
           set -euo pipefail
 
+          # The GraphQL variables sit in single quotes on purpose.
+          # shellcheck disable=SC2016
           project=$(gh api graphql \
             -f login="$PROJECT_OWNER" -F number="$PROJECT_NUMBER" \
             -f query='
@@ -67,6 +67,7 @@ jobs:
           fi
 
           # One line per item to move: item id, then issue number.
+          # shellcheck disable=SC2016
           candidates=$(gh api graphql --paginate \
             -f id="$project_id" \
             -f query='
@@ -115,6 +116,7 @@ jobs:
 
           while read -r item_id number; do
             if [ "$DRY_RUN" != "true" ]; then
+              # shellcheck disable=SC2016
               gh api graphql \
                 -f project="$project_id" -f item="$item_id" \
                 -f field="$field_id" -f option="$option_id" \
