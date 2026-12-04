@@ -39,6 +39,8 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run || false }}
           REPO: ${{ github.repository }}
         run: |
+          # The GraphQL variables sit in single quotes on purpose.
+          # shellcheck disable=SC2016
           set -euo pipefail
 
           project=$(gh api graphql \
