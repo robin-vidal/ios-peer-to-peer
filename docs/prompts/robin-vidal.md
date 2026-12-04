@@ -72,3 +72,5 @@ Method and rules are in [README.md](README.md).
 > sur les issues dev mets a la fois ozone et ybenalii
 
 > chacun doit avoir son fichier de prompts et un fichier global qui importe les autres
+
+> #125 rediges l'action github pour deplacer toutes les issues de backlog a ready quand elles ne sont plus bloquees

@@ -1,0 +1,132 @@
+name: board-ready
+
+# Moves an issue of the project board from Backlog to Ready once every issue
+# blocking it is closed. Reads the GitHub dependencies, not the "Blocked by"
+# line of the body. An issue that never had a blocker is left where it is, and
+# an issue in any other status is never touched: this only promotes.
+
+on:
+  issues:
+    types: [closed]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: List the issues that would move, without moving them
+        type: boolean
+        default: true
+
+# The board belongs to a user account, which GITHUB_TOKEN cannot write to.
+# Every call goes through the PROJECT_TOKEN secret instead.
+permissions: {}
+
+concurrency:
+  group: board-ready
+  cancel-in-progress: false
+
+env:
+  PROJECT_OWNER: robin-vidal
+  PROJECT_NUMBER: 7
+  FROM_STATUS: Backlog
+  TO_STATUS: Ready
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Move unblocked issues to Ready
+        env:
+          GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          # The GraphQL variables sit in single quotes on purpose.
+          # shellcheck disable=SC2016
+          project=$(gh api graphql \
+            -f login="$PROJECT_OWNER" -F number="$PROJECT_NUMBER" \
+            -f query='
+              query($login: String!, $number: Int!) {
+                user(login: $login) {
+                  projectV2(number: $number) {
+                    id
+                    field(name: "Status") {
+                      ... on ProjectV2SingleSelectField { id options { id name } }
+                    }
+                  }
+                }
+              }' \
+            --jq '.data.user.projectV2')
+
+          project_id=$(jq -r '.id' <<<"$project")
+          field_id=$(jq -r '.field.id' <<<"$project")
+          option_id=$(jq -r --arg s "$TO_STATUS" '.field.options[] | select(.name == $s) | .id' <<<"$project")
+          if [ -z "$option_id" ]; then
+            echo "::error::no status named $TO_STATUS on the board"
+            exit 1
+          fi
+
+          # One line per item to move: item id, then issue number.
+          # shellcheck disable=SC2016
+          candidates=$(gh api graphql --paginate \
+            -f id="$project_id" \
+            -f query='
+              query($id: ID!, $endCursor: String) {
+                node(id: $id) {
+                  ... on ProjectV2 {
+                    items(first: 100, after: $endCursor) {
+                      pageInfo { hasNextPage endCursor }
+                      nodes {
+                        id
+                        status: fieldValueByName(name: "Status") {
+                          ... on ProjectV2ItemFieldSingleSelectValue { name }
+                        }
+                        content {
+                          ... on Issue {
+                            number
+                            state
+                            repository { nameWithOwner }
+                            issueDependenciesSummary { blockedBy totalBlockedBy }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }' \
+            | jq -r --arg from "$FROM_STATUS" --arg repo "$REPO" '
+              .data.node.items.nodes[]
+              | select(.status.name == $from)
+              | select(.content.state == "OPEN")
+              | select(.content.repository.nameWithOwner == $repo)
+              | select(.content.issueDependenciesSummary.totalBlockedBy > 0)
+              | select(.content.issueDependenciesSummary.blockedBy == 0)
+              | "\(.id) \(.content.number)"')
+
+          if [ -z "$candidates" ]; then
+            echo "No unblocked issue in $FROM_STATUS." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "Dry run, would move to $TO_STATUS:" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Moved to $TO_STATUS:" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+          while read -r item_id number; do
+            if [ "$DRY_RUN" != "true" ]; then
+              # shellcheck disable=SC2016
+              gh api graphql \
+                -f project="$project_id" -f item="$item_id" \
+                -f field="$field_id" -f option="$option_id" \
+                -f query='
+                  mutation($project: ID!, $item: ID!, $field: ID!, $option: String!) {
+                    updateProjectV2ItemFieldValue(input: {
+                      projectId: $project, itemId: $item, fieldId: $field,
+                      value: { singleSelectOptionId: $option }
+                    }) { projectV2Item { id } }
+                  }' >/dev/null
+            fi
+            echo "- #$number" | tee -a "$GITHUB_STEP_SUMMARY"
+          done <<<"$candidates"
