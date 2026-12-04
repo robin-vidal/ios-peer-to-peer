@@ -36,8 +36,6 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_DRAFT: ${{ github.event.pull_request.draft }}
         run: |
-          # The GraphQL variables sit in single quotes on purpose.
-          # shellcheck disable=SC2016
           set -euo pipefail
           DRY_RUN="${DRY_RUN:-false}"
 
@@ -47,6 +45,8 @@ jobs:
             target="$READY_STATUS"
           fi
 
+          # The GraphQL variables sit in single quotes on purpose.
+          # shellcheck disable=SC2016
           project=$(gh api graphql \
             -f login="$PROJECT_OWNER" -F number="$PROJECT_NUMBER" \
             -f query='
@@ -71,6 +71,7 @@ jobs:
           fi
 
           # One line per open issue the pull request closes: node id, then number.
+          # shellcheck disable=SC2016
           issues=$(gh api graphql \
             -f owner="${REPO%%/*}" -f name="${REPO##*/}" -F number="$PR_NUMBER" \
             -f query='
@@ -100,6 +101,7 @@ jobs:
           while read -r issue_id number; do
             if [ "$DRY_RUN" != "true" ]; then
               # Adding an issue already on the board returns its existing item.
+              # shellcheck disable=SC2016
               item_id=$(gh api graphql \
                 -f project="$project_id" -f content="$issue_id" \
                 -f query='
@@ -109,6 +111,7 @@ jobs:
                     }
                   }' \
                 --jq '.data.addProjectV2ItemById.item.id')
+              # shellcheck disable=SC2016
               gh api graphql \
                 -f project="$project_id" -f item="$item_id" \
                 -f field="$field_id" -f option="$option_id" \
