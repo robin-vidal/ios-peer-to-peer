@@ -36,6 +36,8 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_DRAFT: ${{ github.event.pull_request.draft }}
         run: |
+          # The GraphQL variables sit in single quotes on purpose.
+          # shellcheck disable=SC2016
           set -euo pipefail
           DRY_RUN="${DRY_RUN:-false}"
 
