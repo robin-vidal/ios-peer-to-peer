@@ -123,7 +123,7 @@ final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
     guard let accessControl = SecAccessControlCreateWithFlags(
       nil,
       kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
-      [.privateKeyUsage],
+      [.privateKeyUsage, .biometryCurrentSet],
       &accessControlError
     ) else {
       throw SigningPluginError.accessControlCreation(
