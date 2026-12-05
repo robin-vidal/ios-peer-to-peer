@@ -21,6 +21,9 @@ build and an explicit define, and it is compiled out of profile and release
 builds. There is no setting and no fallback that switches to it while the app
 runs, since that would let an attacker downgrade the key custody. The software
 identity is generated at each launch and is not persisted.
+Tests reach that branch through the `softwareIdentity` parameter of
+`createAppIdentity`, which defaults to the compile time value and is ignored
+outside debug builds, so the suite passes with and without the define.
 
 ```sh
 flutter run --debug --dart-define=P2P_SOFTWARE_IDENTITY=true

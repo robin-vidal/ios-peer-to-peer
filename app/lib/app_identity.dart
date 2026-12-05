@@ -9,8 +9,9 @@ const bool softwareIdentityEnabled =
 Future<Identity> createAppIdentity({
   SecureEnclaveSigning? signing,
   void Function()? onKeyChanged,
+  bool softwareIdentity = softwareIdentityEnabled,
 }) async {
-  if (softwareIdentityEnabled) {
+  if (kDebugMode && softwareIdentity) {
     return Identity.generate();
   }
 
