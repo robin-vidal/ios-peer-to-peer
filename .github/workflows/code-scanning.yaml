@@ -62,6 +62,84 @@ jobs:
             .github/scripts/changed-areas.sh --all | tee -a "$GITHUB_OUTPUT"
           fi
 
+  skipped-scans:
+    # the code scanning merge rule waits for a result from every tool, so each
+    # scanner a pull request does not concern reports an empty one instead
+    needs: changes
+    if: needs.changes.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Empty gosec result
+        if: needs.changes.outputs.go != 'true'
+        run: .github/scripts/empty-sarif.sh "Golang security checks by gosec" gosec.sarif
+      - if: needs.changes.outputs.go != 'true'
+        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+        with:
+          sarif_file: gosec.sarif
+          category: gosec
+      - name: Empty govulncheck result
+        if: needs.changes.outputs.go != 'true'
+        run: .github/scripts/empty-sarif.sh "govulncheck" govulncheck.sarif
+      - if: needs.changes.outputs.go != 'true'
+        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+        with:
+          sarif_file: govulncheck.sarif
+          category: govulncheck
+      - name: Empty staticcheck result
+        if: needs.changes.outputs.go != 'true'
+        run: .github/scripts/empty-sarif.sh "Staticcheck" staticcheck.sarif
+      - if: needs.changes.outputs.go != 'true'
+        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+        with:
+          sarif_file: staticcheck.sarif
+          category: staticcheck
+      - name: Empty semgrep-dart result
+        if: needs.changes.outputs.semgrep != 'true'
+        run: .github/scripts/empty-sarif.sh "Semgrep OSS" semgrep-dart.sarif
+      - if: needs.changes.outputs.semgrep != 'true'
+        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+        with:
+          sarif_file: semgrep-dart.sarif
+          category: semgrep-dart
+      - name: Empty osv-scanner result
+        if: needs.changes.outputs.osv != 'true'
+        run: .github/scripts/empty-sarif.sh "osv-scanner" osv-scanner.sarif
+      - if: needs.changes.outputs.osv != 'true'
+        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+        with:
+          sarif_file: osv-scanner.sarif
+          category: osv-scanner
+      - name: Empty actionlint result
+        if: needs.changes.outputs.ci != 'true'
+        run: .github/scripts/empty-sarif.sh "actionlint" actionlint.sarif
+      - if: needs.changes.outputs.ci != 'true'
+        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+        with:
+          sarif_file: actionlint.sarif
+          category: actionlint
+      - name: Empty shellcheck result
+        if: needs.changes.outputs.ci != 'true' && needs.changes.outputs.shell != 'true'
+        run: .github/scripts/empty-sarif.sh "shellcheck" shellcheck.sarif
+      - if: needs.changes.outputs.ci != 'true' && needs.changes.outputs.shell != 'true'
+        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+        with:
+          sarif_file: shellcheck.sarif
+          category: shellcheck
+      - name: Empty codeql-swift result
+        if: needs.changes.outputs.swift != 'true'
+        run: .github/scripts/empty-sarif.sh "CodeQL" codeql-swift.sarif
+      - if: needs.changes.outputs.swift != 'true'
+        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+        with:
+          sarif_file: codeql-swift.sarif
+          category: codeql-swift
+
   gosec:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.go == 'true') }}
