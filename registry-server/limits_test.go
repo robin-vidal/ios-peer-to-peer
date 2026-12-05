@@ -73,8 +73,10 @@ func TestIsClosedTellsAnOpenConnectionFromAClosedOne(t *testing.T) {
 func TestSourceLimiterBoundsEachSource(t *testing.T) {
 	l := newSourceLimiter(2)
 
-	if !l.acquire("10.0.0.1") || !l.acquire("10.0.0.1") {
-		t.Fatal("a source under the bound was refused")
+	for i := 0; i < 2; i++ {
+		if !l.acquire("10.0.0.1") {
+			t.Fatalf("connection %d under the bound was refused", i+1)
+		}
 	}
 	if l.acquire("10.0.0.1") {
 		t.Fatal("a source over the bound was accepted")
