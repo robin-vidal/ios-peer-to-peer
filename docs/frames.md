@@ -107,4 +107,4 @@ The order below is normative, since a reader that reorders it allocates from an 
 4. Only then allocate the payload buffer and read exactly `length` bytes.
 5. Dispatch on the type.
 
-A reader never allocates a buffer sized by a length it has not checked. This is the single property the hostile input tests exercise.
+A reader never allocates a buffer sized by a length it has not checked. This is the single property the hostile input tests of #60 are to exercise; they do not exist yet.
