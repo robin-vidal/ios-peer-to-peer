@@ -27,6 +27,8 @@ const (
 	maxConns          = 1024
 	maxConnsPerSource = 16
 
+	acceptBackoff = 100 * time.Millisecond
+
 	maxHandshakes = 10
 
 	maxLineLen = 2048
@@ -73,24 +75,20 @@ func main() {
 
 	var nextConn atomic.Uint64
 
-	for {
-		conn, err := ln.Accept()
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "server: unable to accept: %v\n", err)
-			continue
-		}
-
+	err = serve(ln, acceptBackoff, func(conn net.Conn) {
 		connID := nextConn.Add(1)
 		admit(conn, sources, slots, func(c net.Conn) {
-			handleConnection(c, reg, connID, idleTimeout)
+			handleConnection(c, reg, connID, authTimeout, idleTimeout)
 		})
-	}
+	})
+	fmt.Fprintf(os.Stderr, "server: stopped accepting: %v\n", err)
+	os.Exit(1)
 }
 
-func handleConnection(conn net.Conn, reg *Registry, connID uint64, idle time.Duration) {
+func handleConnection(conn net.Conn, reg *Registry, connID uint64, auth, idle time.Duration) {
 	defer conn.Close()
 
-	if err := conn.SetDeadline(time.Now().Add(authTimeout)); err != nil {
+	if err := conn.SetDeadline(time.Now().Add(auth)); err != nil {
 		return
 	}
 

@@ -1,11 +1,15 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"os"
 	"sync"
+	"time"
 )
+
+const ipv6SourcePrefix = 64
 
 type sourceLimiter struct {
 	mu   sync.Mutex
@@ -51,7 +55,31 @@ func sourceOf(addr net.Addr) string {
 	if err != nil {
 		return addr.String()
 	}
-	return host
+
+	ip := net.ParseIP(host)
+	if ip == nil {
+		return host
+	}
+	if v4 := ip.To4(); v4 != nil {
+		return v4.String()
+	}
+	prefix := ip.Mask(net.CIDRMask(ipv6SourcePrefix, 8*net.IPv6len))
+	return fmt.Sprintf("%s/%d", prefix, ipv6SourcePrefix)
+}
+
+func serve(ln net.Listener, backoff time.Duration, accept func(net.Conn)) error {
+	for {
+		conn, err := ln.Accept()
+		if err != nil {
+			if errors.Is(err, net.ErrClosed) {
+				return err
+			}
+			fmt.Fprintf(os.Stderr, "server: unable to accept: %v\n", err)
+			time.Sleep(backoff)
+			continue
+		}
+		accept(conn)
+	}
 }
 
 func admit(conn net.Conn, sources *sourceLimiter, slots chan struct{}, handle func(net.Conn)) bool {

@@ -72,3 +72,5 @@ Method and rules are in [README.md](README.md).
 > sur les issues dev mets a la fois ozone et ybenalii
 
 > chacun doit avoir son fichier de prompts et un fichier global qui importe les autres
+
+> J'ai l'impression que certaines CI se trigger même quand ça sert à rien

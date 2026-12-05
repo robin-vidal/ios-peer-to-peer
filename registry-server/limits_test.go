@@ -1,6 +1,8 @@
 package main
 
 import (
+	"errors"
+	"io"
 	"net"
 	"sync/atomic"
 	"testing"
@@ -42,10 +44,30 @@ func isClosed(t *testing.T, client net.Conn) bool {
 	t.Helper()
 
 	if err := client.SetReadDeadline(time.Now().Add(testTimeout)); err != nil {
-		return true
+		if errors.Is(err, io.ErrClosedPipe) {
+			return true
+		}
+		t.Fatalf("unable to set a read deadline: %v", err)
 	}
 	_, err := client.Read(make([]byte, 1))
+	var netErr net.Error
+	if errors.As(err, &netErr) && netErr.Timeout() {
+		return false
+	}
 	return err != nil
+}
+
+func TestIsClosedTellsAnOpenConnectionFromAClosedOne(t *testing.T) {
+	_, openClient := connFrom(t, "10.0.0.1")
+	if isClosed(t, openClient) {
+		t.Fatal("isClosed reports an open connection as closed")
+	}
+
+	closed, closedClient := connFrom(t, "10.0.0.2")
+	closed.Close()
+	if !isClosed(t, closedClient) {
+		t.Fatal("isClosed reports a closed connection as open")
+	}
 }
 
 func TestSourceLimiterBoundsEachSource(t *testing.T) {
@@ -78,14 +100,18 @@ func TestSourceLimiterLeavesNoEmptyEntry(t *testing.T) {
 	}
 }
 
-func TestSourceOfDropsThePort(t *testing.T) {
+func TestSourceOfDropsThePortAndGroupsAnIPv6Prefix(t *testing.T) {
 	cases := []struct {
 		addr net.Addr
 		want string
 	}{
 		{&net.TCPAddr{IP: net.ParseIP("10.0.0.1"), Port: 1234}, "10.0.0.1"},
 		{&net.TCPAddr{IP: net.ParseIP("10.0.0.1"), Port: 5678}, "10.0.0.1"},
-		{&net.TCPAddr{IP: net.ParseIP("2001:db8::1"), Port: 1234}, "2001:db8::1"},
+		{&net.TCPAddr{IP: net.ParseIP("::ffff:10.0.0.1"), Port: 1234}, "10.0.0.1"},
+		{&net.TCPAddr{IP: net.ParseIP("2001:db8::1"), Port: 1234}, "2001:db8::/64"},
+		{&net.TCPAddr{IP: net.ParseIP("2001:db8::ffff:1"), Port: 1234}, "2001:db8::/64"},
+		{&net.TCPAddr{IP: net.ParseIP("2001:db8:0:1::1"), Port: 1234}, "2001:db8:0:1::/64"},
+		{&net.UnixAddr{Name: "/tmp/registry.sock", Net: "unix"}, "/tmp/registry.sock"},
 	}
 	for _, c := range cases {
 		if got := sourceOf(c.addr); got != c.want {
@@ -186,7 +212,7 @@ func TestTheCountersAreReleasedWhenTheHandshakeFails(t *testing.T) {
 
 	server, client := connFrom(t, "10.0.0.1")
 	if !admit(server, sources, slots, func(c net.Conn) {
-		handleConnection(c, reg, 1, idleTimeout)
+		handleConnection(c, reg, 1, authTimeout, idleTimeout)
 	}) {
 		t.Fatal("the connection was refused")
 	}
@@ -204,4 +230,72 @@ func TestTheCountersAreReleasedWhenTheHandshakeFails(t *testing.T) {
 	eventually(t, "the counters are released", func() bool {
 		return sources.count("10.0.0.1") == 0 && len(slots) == 0
 	})
+}
+
+func TestOneIPv6PrefixOverTheBoundIsRefused(t *testing.T) {
+	sources := newSourceLimiter(2)
+	slots := make(chan struct{}, 8)
+	block := make(chan struct{})
+	t.Cleanup(func() { close(block) })
+	hold := func(net.Conn) { <-block }
+
+	for _, ip := range []string{"2001:db8::1", "2001:db8::2"} {
+		conn, _ := connFrom(t, ip)
+		if !admit(conn, sources, slots, hold) {
+			t.Fatalf("%s under the bound was refused", ip)
+		}
+	}
+
+	conn, client := connFrom(t, "2001:db8::3")
+	if admit(conn, sources, slots, hold) {
+		t.Fatal("a third address of the same /64 was admitted")
+	}
+	if !isClosed(t, client) {
+		t.Fatal("the refused connection was left open")
+	}
+
+	other, _ := connFrom(t, "2001:db8:0:1::1")
+	if !admit(other, sources, slots, hold) {
+		t.Fatal("an address of another /64 was refused")
+	}
+}
+
+type failingListener struct {
+	net.Listener
+	calls  atomic.Int64
+	closed atomic.Bool
+}
+
+func (l *failingListener) Accept() (net.Conn, error) {
+	l.calls.Add(1)
+	if l.closed.Load() {
+		return nil, net.ErrClosed
+	}
+	return nil, errors.New("too many open files")
+}
+
+func TestServeBacksOffOnAcceptErrors(t *testing.T) {
+	ln := &failingListener{}
+	done := make(chan error, 1)
+	go func() {
+		done <- serve(ln, 20*time.Millisecond, func(net.Conn) {
+			t.Error("a failed accept reached the handler")
+		})
+	}()
+
+	time.Sleep(200 * time.Millisecond)
+	ln.closed.Store(true)
+
+	select {
+	case err := <-done:
+		if !errors.Is(err, net.ErrClosed) {
+			t.Fatalf("serve returned %v, want %v", err, net.ErrClosed)
+		}
+	case <-time.After(testTimeout):
+		t.Fatal("serve did not return once the listener closed")
+	}
+
+	if calls := ln.calls.Load(); calls > 20 {
+		t.Fatalf("serve retried accept %d times in 200ms, it does not back off", calls)
+	}
 }
