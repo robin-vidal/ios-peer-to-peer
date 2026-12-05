@@ -26,6 +26,7 @@ On a pull request, a first `changes` job runs only the scanners of the areas the
 - `empty-sarif.sh` writes a SARIF log with no result for a named tool, uploaded in place of a scanner a pull request does not concern.
 - `changed-areas.sh` turns the list of paths a pull request changes into one `true` or `false` per area, for both workflows, so their rules cannot drift apart.
 - `sarif-from-json.sh` converts the JSON output of actionlint and shellcheck, which write no SARIF, into SARIF 2.1.0. It fails if the input is not JSON.
+- `sarif-prefix.sh` prefixes the paths of gosec, govulncheck and staticcheck with `registry-server/`, the directory they run in. Without it an alert reads `main.go`, code scanning cannot match it to a changed file, and the merge rule never counts it as new.
 - `sarif-gate.sh` validates every SARIF before upload, then gives each rule without one a `security-severity` score (from the tool's HIGH/MEDIUM/LOW tags, otherwise from its level), so that the merge rule on `main` ranks every tool's alerts on the same scale. Known limitation: it currently tags lint findings as security too.
 
 ### gosec: Go security patterns
