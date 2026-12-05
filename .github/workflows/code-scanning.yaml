@@ -49,6 +49,8 @@ jobs:
             || { echo "gosec could not load the packages"; jq '."Golang errors"' ../gosec.json; exit 1; }
           jq -e '.Stats.files > 0' ../gosec.json >/dev/null \
             || { echo "gosec read no Go file"; exit 1; }
+      - name: Prefix the paths with the module directory
+        run: .github/scripts/sarif-prefix.sh registry-server/ gosec.sarif
       - name: Gate
         run: .github/scripts/sarif-gate.sh gosec.sarif
       - uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
@@ -74,6 +76,8 @@ jobs:
       - name: Scan
         working-directory: registry-server
         run: govulncheck -format sarif ./... > ../govulncheck.sarif
+      - name: Prefix the paths with the module directory
+        run: .github/scripts/sarif-prefix.sh registry-server/ govulncheck.sarif
       - name: Gate
         run: .github/scripts/sarif-gate.sh govulncheck.sarif
       - uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
@@ -113,6 +117,8 @@ jobs:
             jq -r '.runs[].results[] | select(.ruleId == "compile") | .message.text' ../staticcheck.sarif
             exit 1
           fi
+      - name: Prefix the paths with the module directory
+        run: .github/scripts/sarif-prefix.sh registry-server/ staticcheck.sarif
       - name: Gate
         run: .github/scripts/sarif-gate.sh staticcheck.sarif
       - uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
