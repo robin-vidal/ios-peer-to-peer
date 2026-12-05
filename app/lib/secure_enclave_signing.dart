@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:local_auth/local_auth.dart';
 
 class SecureEnclaveSigningException implements Exception {
   const SecureEnclaveSigningException(this.code, this.message);
@@ -12,13 +13,15 @@ class SecureEnclaveSigningException implements Exception {
 
 class SecureEnclaveSigning {
   SecureEnclaveSigning({MethodChannel? channel})
-      : _channel = channel ??
-            const MethodChannel(
-              'fr.epita.p2pchat/secure_enclave_signing',
-            );
+    : _channel =
+          channel ??
+          const MethodChannel('fr.epita.p2pchat/secure_enclave_signing');
 
   final MethodChannel _channel;
+  final LocalAuthentication auth = LocalAuthentication();
   bool keyChanged = false;
+
+  static bool isAuth = false;
 
   Future<bool> get isAvailable async {
     final value = await _invoke('isAvailable');
@@ -31,17 +34,48 @@ class SecureEnclaveSigning {
     return value;
   }
 
+  Future<void> biometricAuthenticate() async {
+    if (isAuth) return;
+
+    try {
+      final didAuthenticate = await auth.authenticate(
+        localizedReason: 'Please authenticate to unlock your private key.',
+        biometricOnly: true,
+        persistAcrossBackgrounding: true,
+        sensitiveTransaction: true,
+      );
+      if (!didAuthenticate) {
+        throw const SecureEnclaveSigningException(
+          'no-auth',
+          'The user did not successfully authenticate.',
+        );
+      }
+
+      isAuth = true;
+    } on LocalAuthException catch (e) {
+      throw SecureEnclaveSigningException(
+        e.code.toString(),
+        e.description ??
+            e.details?.toString() ??
+            'LocalAuth got an error when trying to authenticate user.',
+      );
+    }
+  }
+
   Future<Uint8List> createOrLoad() async {
+    await biometricAuthenticate();
     final result = await _invokeMap('createOrLoad');
     keyChanged = keyChanged || result['keyChanged'] == true;
     return _publicKey(result['publicKey']);
   }
 
   Future<Uint8List> getPublicKey() async {
+    await biometricAuthenticate();
     return _publicKey(await _invoke('getPublicKey'));
   }
 
   Future<Uint8List> createOrLoadAgreementKey() async {
+    await biometricAuthenticate();
     final nativeResult = await _invoke('createOrLoadAgreementKey');
     Object? value = nativeResult;
     if (nativeResult is Map) {
@@ -67,6 +101,7 @@ class SecureEnclaveSigning {
   }
 
   Future<Uint8List> signDigest(Uint8List digest) async {
+    await biometricAuthenticate();
     if (digest.length != 32) {
       throw const SecureEnclaveSigningException(
         'invalid-digest',
@@ -93,6 +128,7 @@ class SecureEnclaveSigning {
   }
 
   Future<void> deleteIdentity() async {
+    await biometricAuthenticate();
     await _invoke('deleteIdentity');
   }
 
