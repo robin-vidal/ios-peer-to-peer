@@ -83,7 +83,7 @@ S: BLOB <owner-id> <blob-b64>
 S: NOTFOUND <owner-id>
 ```
 
-`PUBLISH` stores one blob per recipient. Publishing again for the same recipient replaces the previous blob. The owner is the authenticated id of the connection: no request field carries an owner, so a peer cannot publish an address under another id.
+`PUBLISH` stores one blob per recipient for the connection that sends it. Publishing again on the same connection for the same recipient replaces that blob, and `FETCH` returns the newest one across the owner's open connections. The owner is the authenticated id of the connection: no request field carries an owner, so a peer cannot publish an address under another id.
 
 A recipient id is checked for being 64 hexadecimal characters and against nothing else. The server holds no list of identities, so a `PUBLISH` for an id that no live connection owns, and that the server has never seen, answers `OK` and stores the blob until the owner disconnects. That is not a missing check: there is no directory to check against, and a blob is readable only by the holder of the matching agreement key.
 
@@ -91,7 +91,7 @@ A recipient id is checked for being 64 hexadecimal characters and against nothin
 
 Blobs are opaque. The server checks that a blob is valid base64 and at most 1024 encoded characters, stores it verbatim, and returns it verbatim.
 
-An owner holds at most 64 blobs, so a peer can publish to 64 distinct recipients. Replacing the blob of an existing recipient still works at the cap.
+An owner publishes to at most 64 distinct recipients, shared across all its connections. Replacing the blob of an existing recipient still works at the cap.
 
 ## Blob contract
 
@@ -115,7 +115,7 @@ One blob per contact, so a peer that changes network republishes once per contac
 
 A blob lives as long as the connection that published it. When a connection closes, every blob it published is dropped, and only those.
 
-One identity may hold several connections at once. This is the normal case on a mobile network: a peer that changes network reconnects before the server has noticed that the old connection is dead. The blobs of each connection are independent, so the old connection closing never drops a blob the new one published. Publishing for a recipient that already has a blob replaces it, and the blob then belongs to the connection that published last.
+One identity may hold several connections at once. This is the normal case on a mobile network: a peer that changes network reconnects before the server has noticed that the old connection is dead. Each connection keeps its own blob for a recipient, and `FETCH` returns the one published last among the connections still open. Whichever connection closes first, the blob of the other one stays. Memory stays bounded by the connections themselves: each connection holds at most one blob per recipient and 64 recipients, and connections are capped server wide.
 
 The cap of 64 recipients is per identity, not per connection: all the connections of one identity share it.
 
@@ -149,7 +149,7 @@ Every error is one line starting with `ERR`. Only `ERR too-many-handshakes` clos
 | `ERR bad-id` | an id is not 64 hexadecimal characters |
 | `ERR bad-blob` | the blob is not valid base64 |
 | `ERR blob-too-large` | the blob exceeds 1024 encoded characters |
-| `ERR too-many-recipients` | the owner already holds 64 blobs and the recipient is a new one |
+| `ERR too-many-recipients` | the owner already publishes to 64 recipients and the recipient is a new one |
 | `ERR too-many-handshakes` | more than 10 `HELLO` on one connection, the server then closes |
 | `ERR internal` | the server could not generate a nonce |
 

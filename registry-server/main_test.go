@@ -119,6 +119,39 @@ func TestOverLongLineClosesTheConnection(t *testing.T) {
 	}
 }
 
+func TestClosingTheNewConnectionKeepsTheOldConnectionsBlob(t *testing.T) {
+	reg := NewRegistry()
+	me := newTestIdentity(t)
+	contact := testID(2)
+
+	onlyNew := testID(3)
+
+	old := startConn(t, reg, 1)
+	id := old.authenticate(t, me)
+	if got := old.send(t, "PUBLISH "+contact+" b2xk"); got != "OK" {
+		t.Fatalf("publish on the old connection returned %q", got)
+	}
+
+	current := startConn(t, reg, 2)
+	current.authenticate(t, me)
+	if got := current.send(t, "PUBLISH "+contact+" bmV3"); got != "OK" {
+		t.Fatalf("publish on the new connection returned %q", got)
+	}
+	if got := current.send(t, "PUBLISH "+onlyNew+" b25seQ=="); got != "OK" {
+		t.Fatalf("publish of the new only recipient returned %q", got)
+	}
+
+	current.close()
+
+	blob, ok := reg.Fetch(id, contact)
+	if !ok || blob != "b2xk" {
+		t.Fatalf("after the new connection closed, the blob is %q, %v, want %q, true", blob, ok, "b2xk")
+	}
+	if blob, ok := reg.Fetch(id, onlyNew); ok {
+		t.Fatalf("the blob only the new connection published survived its close: %q", blob)
+	}
+}
+
 func TestClosingTheOldConnectionKeepsTheNewConnectionsBlob(t *testing.T) {
 	reg := NewRegistry()
 	me := newTestIdentity(t)
