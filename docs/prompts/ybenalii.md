@@ -3,6 +3,21 @@
 Prompts as sent, in the language they were written in, chronological order.
 Method and rules are in [README.md](README.md).
 
+## Fix #92, a blob belongs to the connection that published it
+> avec une nouvelle connexion, ça recree un blob ou pas ?
+
+> Tu proposes quoi pour ne pas perdre le blob pour chaque id apres qu'une connexion se perde
+
+> quels fichiers modifier
+
+> faisons le fix [texte de l'issue 92 colle]
+> Ecris [registry_test.go et main_test.go] :
+- couvre [Publish, Fetch, RemoveConn, la limite de 64, ValidID, et le bug : la 1re connexion se ferme, le blob de la 2e reste] ;
+- main_test.go via net.Pipe, sans réseau : [refus avant AUTH, commande inconnue, ligne trop longue] ;
+- reutilise les helpers d'identity_test.go sans les modifier 
+- verifie l'erreur exacte, mets un delai sur chaque lecture
+
+## Refactor #94, aes gcm takes an explicit nonce and associated data
 > Je te donne crypto.dart et address_blob.dart. Rends aesGcmSeal et aesGcmOpen dependants d'un nonce et de données associées obligatoires, avec un refus si le nonce ne fait pas 12 octets. Les appels de address_blob.dart passent les 12 zéros explicitement. Le format des blobs ne doit pas changer, aucune dépendance ajoutee, style du repo respecte. Rends chaque modif complete
 
 > ecris client/test/crypto_test.dart : un aller-retour avec un nonce non nul et des données associées, l'ancien usage avec les zéros, lechec du tag si les données associées changent, et le refus d'un nonce de mauvaise taille pour seal et pour open. Donne un tableau test / case du ticket.
