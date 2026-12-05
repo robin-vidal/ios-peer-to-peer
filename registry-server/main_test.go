@@ -21,10 +21,16 @@ type testConn struct {
 func startConn(t *testing.T, reg *Registry, connID uint64) *testConn {
 	t.Helper()
 
+	return startConnWithBounds(t, reg, connID, authTimeout, idleTimeout)
+}
+
+func startConnWithBounds(t *testing.T, reg *Registry, connID uint64, auth, idle time.Duration) *testConn {
+	t.Helper()
+
 	server, client := net.Pipe()
 	done := make(chan struct{})
 	go func() {
-		handleConnection(server, reg, connID)
+		handleConnection(server, reg, connID, auth, idle)
 		close(done)
 	}()
 
@@ -149,5 +155,61 @@ func TestClosingTheOldConnectionKeepsTheNewConnectionsBlob(t *testing.T) {
 	}
 	if blob, ok := reg.Fetch(id, onlyOld); ok {
 		t.Fatalf("the blob only the old connection published survived its close: %q", blob)
+	}
+}
+
+func TestSilentAuthenticatedConnectionIsClosedAfterTheIdleBound(t *testing.T) {
+	c := startConnWithBounds(t, NewRegistry(), 1, authTimeout, 200*time.Millisecond)
+	c.authenticate(t, newTestIdentity(t))
+
+	select {
+	case <-c.done:
+	case <-time.After(testTimeout):
+		t.Fatal("a silent authenticated connection outlived the idle bound")
+	}
+}
+
+func TestEveryCommandResetsTheIdleBound(t *testing.T) {
+	c := startConnWithBounds(t, NewRegistry(), 1, authTimeout, 600*time.Millisecond)
+	c.authenticate(t, newTestIdentity(t))
+
+	for i := 0; i < 5; i++ {
+		time.Sleep(200 * time.Millisecond)
+		if got := c.send(t, "FETCH "+testID(2)); !strings.HasPrefix(got, "NOTFOUND") {
+			t.Fatalf("FETCH returned %q", got)
+		}
+	}
+
+	select {
+	case <-c.done:
+		t.Fatal("an active connection was closed by the idle bound")
+	default:
+	}
+}
+
+func TestCommandsBeforeAuthDoNotExtendTheAuthBudget(t *testing.T) {
+	c := startConnWithBounds(t, NewRegistry(), 1, 300*time.Millisecond, idleTimeout)
+
+	start := time.Now()
+	for time.Since(start) < testTimeout {
+		if err := c.client.SetDeadline(time.Now().Add(testTimeout)); err != nil {
+			break
+		}
+		if _, err := io.WriteString(c.client, "AUTH c2ln\n"); err != nil {
+			break
+		}
+		if _, err := c.lines.ReadString('\n'); err != nil {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+
+	select {
+	case <-c.done:
+	case <-time.After(testTimeout):
+		t.Fatal("commands sent before AUTH kept the connection past the auth budget")
+	}
+	if elapsed := time.Since(start); elapsed > testTimeout {
+		t.Fatalf("the connection was closed after %v, past the auth budget", elapsed)
 	}
 }
