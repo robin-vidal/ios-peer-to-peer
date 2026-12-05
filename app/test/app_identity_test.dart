@@ -40,7 +40,10 @@ void main() {
             }
           });
 
-      final identity = await createAppIdentity(signing: SecureEnclaveSigning());
+      final identity = await createAppIdentity(
+        signing: SecureEnclaveSigning(),
+        softwareIdentity: false,
+      );
       final signature = await identity.sign(<int>[1, 2, 3]);
 
       expect(identity.signingPublicKey, softwareIdentity.signingPublicKey);
@@ -78,6 +81,7 @@ void main() {
     await createAppIdentity(
       signing: SecureEnclaveSigning(),
       onKeyChanged: () => keyChanged = true,
+      softwareIdentity: false,
     );
 
     expect(keyChanged, isTrue);
@@ -95,7 +99,10 @@ void main() {
           });
 
       await expectLater(
-        createAppIdentity(signing: SecureEnclaveSigning()),
+        createAppIdentity(
+          signing: SecureEnclaveSigning(),
+          softwareIdentity: false,
+        ),
         throwsA(
           isA<SecureEnclaveSigningException>().having(
             (error) => error.code,
