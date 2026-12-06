@@ -75,4 +75,8 @@ Method and rules are in [README.md](README.md).
 
 > #127 monte la version de Go pour ce projet a 1.27.4
 
+> #125 rediges l'action github pour deplacer toutes les issues de backlog a ready quand elles ne sont plus bloquees
+
+> #126 rediges les actions github pour deplacer toutes les issues de vers in progress quand une PR est en draft ou vers review quand elles sont en mode normal
+
 > J'ai l'impression que certaines CI se trigger même quand ça sert à rien
