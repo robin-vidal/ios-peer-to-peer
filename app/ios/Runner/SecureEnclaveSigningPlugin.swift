@@ -93,13 +93,32 @@ final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
     }
 
     do {
-      let generatedSigningKey = P256.KeyAgreement.PrivateKey(authenticationContext: Self.context)
+      var accessControlError: Unmanaged<CFError>?
+    guard let accessControl = SecAccessControlCreateWithFlags(
+        nil,
+        kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+        [.privateKeyUsage, .biometryCurrentSet],
+        &accessControlError
+      ) else {
+        throw SigningPluginError.accessControlCreation(
+          accessControlError?.takeRetainedValue()
+        )
+      }
+
+      let generatedSigningKey = P256.KeyAgreement.PrivateKey(
+        authenticationContext: Self.context,
+        compactRepresentable: true,
+        accessControl: accessControl,)
       try storeValue(
         generatedSigningKey.rawRepresentation,
         account: Self.signingKeychainAccount
       )
 
-      let generatedAgreementKey = P256.KeyAgreement.PrivateKey(authenticationContext: Self.context)
+      let generatedAgreementKey = P256.KeyAgreement.PrivateKey(
+        authenticationContext: Self.context
+        compactRepresentable: true,
+        accessControl: accessControl,
+        )
         try storeValue(
         generatedAgreementKey.rawRepresentation,
         account: Self.agreementKeychainAccount

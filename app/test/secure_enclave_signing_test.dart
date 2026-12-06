@@ -19,41 +19,43 @@ void main() {
           .setMockMethodCallHandler(messengerChannel, null);
     });
 
-    test('createOrLoad accepts a 65-byte x963 public key', () async {
+    test('createIdentity accepts a 65-byte x963 public key', () async {
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(const MethodChannel(channelName), (
         call,
       ) async {
         if (call.method == 'isAvailable') return true;
-        if (call.method == 'createOrLoad') {
+        if (call.method == 'createIdentity') {
           return <Object?, Object?>{
-            'publicKey': Uint8List.fromList(
+            'signingPublicKey': Uint8List.fromList(
               List<int>.filled(65, 0)..[0] = 0x04,
             ),
+            'agreementSeed': Uint8List.fromList(List<int>.filled(32, 0)),
           };
         }
         return null;
       });
 
-      final publicKey = await SecureEnclaveSigning().createOrLoad();
+      final keys = await SecureEnclaveSigning().createIdentity();
 
-      expect(publicKey, hasLength(65));
-      expect(publicKey.first, 0x04);
+      expect(keys.publicSigningKey, hasLength(65));
+      expect(keys.publicSigningKey.first, 0x04);
     });
 
-    test('createOrLoad rejects a malformed public key', () async {
+    test('createIdentity rejects a malformed public key', () async {
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(
         const MethodChannel(channelName),
         (call) async => <Object?, Object?>{
-          'publicKey': Uint8List.fromList(List<int>.filled(64, 0)),
+          'signingPublicKey': Uint8List.fromList(List<int>.filled(64, 0)),
+          'agreementSeed': Uint8List.fromList(List<int>.filled(32, 0)),
         },
       );
 
       await expectLater(
-        SecureEnclaveSigning().createOrLoad(),
+        SecureEnclaveSigning().createIdentity(),
         throwsA(
           isA<SecureEnclaveSigningException>().having(
             (error) => error.code,
@@ -66,7 +68,7 @@ void main() {
 
     test('missing native plugin becomes an explicit signing error', () async {
       await expectLater(
-        SecureEnclaveSigning().createOrLoad(),
+        SecureEnclaveSigning().createIdentity(),
         throwsA(
           isA<SecureEnclaveSigningException>().having(
             (error) => error.code,
@@ -75,24 +77,6 @@ void main() {
           ),
         ),
       );
-    });
-
-    test('createOrLoad exposes native key replacement status', () async {
-      final messenger =
-          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-      messenger.setMockMethodCallHandler(const MethodChannel(channelName), (
-        call,
-      ) async {
-        return <Object?, Object?>{
-          'publicKey': Uint8List.fromList(List<int>.filled(65, 0)..[0] = 0x04),
-          'keyChanged': true,
-        };
-      });
-
-      final signing = SecureEnclaveSigning();
-      await signing.createOrLoad();
-
-      expect(signing.keyChanged, isTrue);
     });
 
     test('signDigest rejects a digest that is not 32 bytes', () async {
@@ -122,18 +106,22 @@ void main() {
       expect(signature.every((byte) => byte == 0xA5), isTrue);
     });
 
-    test('createOrLoadAgreementKey returns a 32-byte scalar', () async {
+    test('createIdentity returns a 32-byte scalar agreement key', () async {
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(
         messengerChannel,
-        (call) async => Uint8List(32)..[31] = 1,
+        (call) async => <Object?, Object?>{
+          'signingPublicKey': Uint8List.fromList(
+            List<int>.filled(65, 0)..[0] = 0x04,
+          ),
+          'agreementSeed': Uint8List(32)..[31] = 1,
+        },
       );
 
-      expect(
-        await SecureEnclaveSigning().createOrLoadAgreementKey(),
-        hasLength(32),
-      );
+      final result = await SecureEnclaveSigning().createIdentity();
+
+      expect(result.agreementSeed, hasLength(32));
     });
 
     test('agreement key must be 32 bytes', () async {
@@ -141,11 +129,16 @@ void main() {
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(
         messengerChannel,
-        (call) async => Uint8List(31),
+        (call) async => <Object?, Object?>{
+          'signingPublicKey': Uint8List.fromList(
+            List<int>.filled(65, 0)..[0] = 0x04,
+          ),
+          'agreementSeed': Uint8List(31)..[30] = 1,
+        },
       );
 
       await expectLater(
-        SecureEnclaveSigning().createOrLoadAgreementKey(),
+        SecureEnclaveSigning().createIdentity(),
         throwsA(
           isA<SecureEnclaveSigningException>().having(
             (error) => error.code,
@@ -174,7 +167,7 @@ void main() {
         final signing = SecureEnclaveSigning();
         expect(await signing.isAvailable, isTrue);
         await expectLater(
-          signing.createOrLoad(),
+          signing.createIdentity(),
           throwsA(
             isA<SecureEnclaveSigningException>().having(
               (error) => error.code,
@@ -198,7 +191,7 @@ void main() {
       );
 
       await expectLater(
-        SecureEnclaveSigning().createOrLoad(),
+        SecureEnclaveSigning().createIdentity(),
         throwsA(
           isA<SecureEnclaveSigningException>().having(
             (error) => error.code,

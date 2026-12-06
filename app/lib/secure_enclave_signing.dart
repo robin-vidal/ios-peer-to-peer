@@ -11,7 +11,28 @@ class SecureEnclaveSigningException implements Exception {
 }
 
 class KeyPair {
-  const KeyPair(this.publicSigningKey, this.agreementSeed);
+  KeyPair(this.publicSigningKey, this.agreementSeed) {
+    if (publicSigningKey.length != 65) {
+      throw const SecureEnclaveSigningException(
+        'invalid-public-key',
+        'The public key must ne of size 65.',
+      );
+    }
+
+    if (publicSigningKey.first != 0x04) {
+      throw const SecureEnclaveSigningException(
+        'invalid-public-key',
+        'The pulic key must start by 0x04.',
+      );
+    }
+
+    if (agreementSeed.length != 32) {
+      throw const SecureEnclaveSigningException(
+        'invalid-agreement-key',
+        'The agrrement seed must be of size 32.',
+      );
+    }
+  }
 
   final List<int> publicSigningKey;
   final List<int> agreementSeed;
@@ -49,7 +70,7 @@ class SecureEnclaveSigning {
   }
 
   Future<KeyPair> createIdentity() async {
-    final result = await _invokeMap('createOrLoad');
+    final result = await _invokeMap('createIdentity');
 
     return KeyPair(
       Uint8List.fromList(result['signingPublicKey'] as List<int>),
