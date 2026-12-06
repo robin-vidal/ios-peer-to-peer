@@ -33,14 +33,12 @@ final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
     switch call.method {
     case "isAvailable":
       result(SecureEnclave.isAvailable)
-    case "createOrLoad":
-      createOrLoad(result: result)
-    case "getPublicKey":
-      loadPublicKey(result: result)
+    case "getIdentity":
+      getIdentity()
+    case "createIdentity":
+      createidentity()
     case "signDigest":
       signDigest(call.arguments, result: result)
-    case "createOrLoadAgreementKey":
-      createOrLoadAgreementKey(result: result)
     case "deleteIdentity":
       deleteIdentity(result: result)
     default:
@@ -48,7 +46,7 @@ final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
     }
   }
 
-  private func createOrLoad(result: @escaping FlutterResult) {
+  private func getIdentity(result: @escaping FlutterResult) {
     guard SecureEnclave.isAvailable else {
       result(FlutterError(
         code: "secure-enclave-unavailable",
@@ -59,64 +57,68 @@ final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
     }
 
     do {
-      let key: SecureEnclave.P256.Signing.PrivateKey
-      let previousBaseline = try loadValue(account: Self.identityBaselineKeychainAccount)
-      var keyChanged = false
-      if let stored = try loadValue(account: Self.signingKeychainAccount) {
-        if let loaded = try? SecureEnclave.P256.Signing.PrivateKey(
+      let signingStored = loadValue(account: Self.signingKeychainAccount)
+      let signingLoaded = SecureEnclave.P256.Signing.PrivateKey(
           dataRepresentation: stored,
           authenticationContext: Self.context
-        ) {
-          key = loaded
-          if let previousBaseline,
-             previousBaseline.count >= 65,
-             previousBaseline.subdata(in: 0..<65) != key.publicKey.x963Representation {
-            keyChanged = true
-          }
-        } else {
-          let deleteStatus = deleteStoredValue(account: Self.signingKeychainAccount)
-          guard isDeleted(deleteStatus) else {
-            throw SigningPluginError.keychainStatus(deleteStatus)
-          }
-          if previousBaseline != nil {
-            keyChanged = true
-          }
-          do {
-            key = try createPrivateKey()
-          } catch {
-            result(FlutterError(
-              code: "key-creation-failed",
-              message: "Secure Enclave key creation failed after the old key became unavailable.",
-              details: String(describing: error)
-            ))
-            return
-          }
-        }
-      } else {
-        if previousBaseline != nil {
-          keyChanged = true
-        }
-        do {
-          key = try createPrivateKey()
-        } catch {
-          result(FlutterError(
-            code: "key-creation-failed",
-            message: "Secure Enclave key creation failed.",
-            details: String(describing: error)
-          ))
-          return
-        }
-      }
+        )
+      let signingPublic = key.publicKey.x963Representation
 
-      let publicKey = key.publicKey.x963Representation
+      let agreementStored = loadValue(account: Self.agreementKeychainAccount)
+      let agreementLoaded = SecureEnclave.P256.Signing.PrivateKey(
+          dataRepresentation: stored,
+          authenticationContext: Self.context
+        )
+      let agreementPublic = key.publicKey.x963Representation
+
       result([
-        "publicKey": FlutterStandardTypedData(bytes: publicKey),
-        "keyChanged": keyChanged,
+        "signingPublicKey": FlutterStandardTypedData(bytes: signingPublic),
+        "agreementPublicKey": FlutterStandardTypedData(bytes: agreementPublic),
       ])
     } catch {
       result(FlutterError(
         code: "key-load-failed",
         message: "The stored signing key could not be accessed.",
+        details: String(describing: error)
+      ))
+    }
+  }
+
+  private func createIdentity(result: @escaping FlutterResult) {
+    guard SecureEnclave.isAvailable else {
+      result(FlutterError(
+        code: "secure-enclave-unavailable",
+        message: "Secure Enclave is unavailable on this device.",
+        details: nil
+      ))
+      return
+    }
+
+    do {
+      let generatedSigningKey = P256.KeyAgreement.PrivateKey(authenticationContext: Self.context)
+      try storeValue(
+        generatedSigningKey.rawRepresentation,
+        account: Self.signingKeychainAccount
+      )
+
+      let generatedAgreementKey = P256.KeyAgreement.PrivateKey(authenticationContext: Self.context)
+        try storeValue(
+        generatedAgreementKey.rawRepresentation,
+        account: Self.agreementKeychainAccount
+      )
+
+      var identityBaseline = generatedSigningKey.publicKey.x963Representation
+      identityBaseline.append(generatedAgreementKey.publicKey.x963Representation)
+      try storeValue(identityBaseline, account: Self.identityBaselineKeychainAccount)
+
+      result([
+        "signingPublicKey": FlutterStandardTypedData(bytes: generatedSigningKey.publicKey.x963Representation),
+        "agreementPublicKey": FlutterStandardTypedData(bytes: generatedAgreementKey.publicKey.x963Representation),
+      ])
+    } catch {
+      result(FlutterError(
+        code: "key-creation-failed",
+        message: "Secure Enclave key creation failed.",
         details: String(describing: error)
       ))
     }
@@ -142,74 +144,6 @@ final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
     )
     try storeValue(key.dataRepresentation, account: Self.signingKeychainAccount)
     return key
-  }
-
-  private func createOrLoadAgreementKey(result: @escaping FlutterResult) {
-    do {
-      let key: P256.KeyAgreement.PrivateKey
-      let previousBaseline = try loadValue(account: Self.identityBaselineKeychainAccount)
-      var keyChanged = false
-      if let stored = try loadValue(account: Self.agreementKeychainAccount),
-         let loaded = try? P256.KeyAgreement.PrivateKey(rawRepresentation: stored, authenticationContext: Self.context) {
-        key = loaded
-        if let previousBaseline,
-           previousBaseline.count == 130,
-           previousBaseline.subdata(in: 65..<130) != key.publicKey.x963Representation {
-          keyChanged = true
-        }
-      } else {
-        if previousBaseline != nil && previousBaseline!.count == 130 {
-          keyChanged = true
-        }
-        let generated = P256.KeyAgreement.PrivateKey(authenticationContext: Self.context)
-        try storeValue(
-          generated.rawRepresentation,
-          account: Self.agreementKeychainAccount
-        )
-        key = generated
-      }
-      guard let signingKey = try loadPrivateKey() else {
-        throw SigningPluginError.keyNotFound
-      }
-      if let previousBaseline,
-         previousBaseline.count == 130,
-         previousBaseline.subdata(in: 0..<65) != signingKey.publicKey.x963Representation {
-        keyChanged = true
-      }
-      var identityBaseline = signingKey.publicKey.x963Representation
-      identityBaseline.append(key.publicKey.x963Representation)
-      try storeValue(identityBaseline, account: Self.identityBaselineKeychainAccount)
-      result([
-        "agreementKey": FlutterStandardTypedData(bytes: key.rawRepresentation),
-        "keyChanged": keyChanged,
-      ])
-    } catch {
-      result(FlutterError(
-        code: "agreement-key-failed",
-        message: "The agreement key could not be loaded or created.",
-        details: String(describing: error)
-      ))
-    }
-  }
-
-  private func loadPublicKey(result: @escaping FlutterResult) {
-    do {
-      guard let key = try loadPrivateKey() else {
-        result(FlutterError(
-          code: "key-not-found",
-          message: "No Secure Enclave signing identity exists.",
-          details: nil
-        ))
-        return
-      }
-      result(FlutterStandardTypedData(bytes: key.publicKey.x963Representation))
-    } catch {
-      result(FlutterError(
-        code: "key-load-failed",
-        message: "The Secure Enclave signing key could not be loaded.",
-        details: String(describing: error)
-      ))
-    }
   }
 
   private func signDigest(_ arguments: Any?, result: @escaping FlutterResult) {
