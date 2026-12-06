@@ -26,7 +26,123 @@ env:
   SHELLCHECK_SHA256: 8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      ci: ${{ steps.areas.outputs.ci }}
+      go: ${{ steps.areas.outputs.go }}
+      dart: ${{ steps.areas.outputs.dart }}
+      flutter: ${{ steps.areas.outputs.flutter }}
+      semgrep: ${{ steps.areas.outputs.semgrep }}
+      osv: ${{ steps.areas.outputs.osv }}
+      swift: ${{ steps.areas.outputs.swift }}
+      shell: ${{ steps.areas.outputs.shell }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: List the areas the change touches
+        id: areas
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        # a pull request runs the jobs of the areas it touches, anything else runs every job
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = pull_request ]; then
+            gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" \
+              --jq '.[] | .filename, (.previous_filename // empty)' > changed-files.txt
+            .github/scripts/changed-areas.sh < changed-files.txt | tee -a "$GITHUB_OUTPUT"
+          else
+            .github/scripts/changed-areas.sh --all | tee -a "$GITHUB_OUTPUT"
+          fi
+
+  skipped-scans:
+    # the code scanning merge rule waits for a result from every tool, so each
+    # scanner a pull request does not concern reports an empty one instead
+    needs: changes
+    if: needs.changes.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Empty gosec result
+        if: needs.changes.outputs.go != 'true'
+        run: .github/scripts/empty-sarif.sh "Golang security checks by gosec" gosec.sarif
+      - if: needs.changes.outputs.go != 'true'
+        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+        with:
+          sarif_file: gosec.sarif
+          category: gosec
+      - name: Empty govulncheck result
+        if: needs.changes.outputs.go != 'true'
+        run: .github/scripts/empty-sarif.sh "govulncheck" govulncheck.sarif
+      - if: needs.changes.outputs.go != 'true'
+        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+        with:
+          sarif_file: govulncheck.sarif
+          category: govulncheck
+      - name: Empty staticcheck result
+        if: needs.changes.outputs.go != 'true'
+        run: .github/scripts/empty-sarif.sh "Staticcheck" staticcheck.sarif
+      - if: needs.changes.outputs.go != 'true'
+        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+        with:
+          sarif_file: staticcheck.sarif
+          category: staticcheck
+      - name: Empty semgrep-dart result
+        if: needs.changes.outputs.semgrep != 'true'
+        run: .github/scripts/empty-sarif.sh "Semgrep OSS" semgrep-dart.sarif
+      - if: needs.changes.outputs.semgrep != 'true'
+        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+        with:
+          sarif_file: semgrep-dart.sarif
+          category: semgrep-dart
+      - name: Empty osv-scanner result
+        if: needs.changes.outputs.osv != 'true'
+        run: .github/scripts/empty-sarif.sh "osv-scanner" osv-scanner.sarif
+      - if: needs.changes.outputs.osv != 'true'
+        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+        with:
+          sarif_file: osv-scanner.sarif
+          category: osv-scanner
+      - name: Empty actionlint result
+        if: needs.changes.outputs.ci != 'true'
+        run: .github/scripts/empty-sarif.sh "actionlint" actionlint.sarif
+      - if: needs.changes.outputs.ci != 'true'
+        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+        with:
+          sarif_file: actionlint.sarif
+          category: actionlint
+      - name: Empty shellcheck result
+        if: needs.changes.outputs.ci != 'true' && needs.changes.outputs.shell != 'true'
+        run: .github/scripts/empty-sarif.sh "shellcheck" shellcheck.sarif
+      - if: needs.changes.outputs.ci != 'true' && needs.changes.outputs.shell != 'true'
+        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+        with:
+          sarif_file: shellcheck.sarif
+          category: shellcheck
+      - name: Empty codeql-swift result
+        if: needs.changes.outputs.swift != 'true'
+        run: .github/scripts/empty-sarif.sh "CodeQL" codeql-swift.sarif
+      - if: needs.changes.outputs.swift != 'true'
+        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+        with:
+          sarif_file: codeql-swift.sarif
+          category: codeql-swift
+
   gosec:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.go == 'true') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -49,6 +165,8 @@ jobs:
             || { echo "gosec could not load the packages"; jq '."Golang errors"' ../gosec.json; exit 1; }
           jq -e '.Stats.files > 0' ../gosec.json >/dev/null \
             || { echo "gosec read no Go file"; exit 1; }
+      - name: Prefix the paths with the module directory
+        run: .github/scripts/sarif-prefix.sh registry-server/ gosec.sarif
       - name: Gate
         run: .github/scripts/sarif-gate.sh gosec.sarif
       - uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
@@ -57,6 +175,8 @@ jobs:
           category: gosec
 
   govulncheck:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.go == 'true') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -74,6 +194,8 @@ jobs:
       - name: Scan
         working-directory: registry-server
         run: govulncheck -format sarif ./... > ../govulncheck.sarif
+      - name: Prefix the paths with the module directory
+        run: .github/scripts/sarif-prefix.sh registry-server/ govulncheck.sarif
       - name: Gate
         run: .github/scripts/sarif-gate.sh govulncheck.sarif
       - uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
@@ -82,6 +204,8 @@ jobs:
           category: govulncheck
 
   staticcheck:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.go == 'true') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -113,6 +237,8 @@ jobs:
             jq -r '.runs[].results[] | select(.ruleId == "compile") | .message.text' ../staticcheck.sarif
             exit 1
           fi
+      - name: Prefix the paths with the module directory
+        run: .github/scripts/sarif-prefix.sh registry-server/ staticcheck.sarif
       - name: Gate
         run: .github/scripts/sarif-gate.sh staticcheck.sarif
       - uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
@@ -121,6 +247,8 @@ jobs:
           category: staticcheck
 
   semgrep:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.semgrep == 'true') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -154,6 +282,8 @@ jobs:
           category: semgrep-dart
 
   osv-scanner:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.osv == 'true') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -215,6 +345,8 @@ jobs:
           category: osv-scanner
 
   actionlint:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.ci == 'true') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -256,6 +388,8 @@ jobs:
           category: actionlint
 
   shellcheck:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.shell == 'true') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -298,6 +432,8 @@ jobs:
           category: shellcheck
 
   swift-sources:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.swift == 'true') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
