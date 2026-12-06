@@ -62,18 +62,16 @@ final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
           dataRepresentation: stored,
           authenticationContext: Self.context
         )
-      let signingPublic = key.publicKey.x963Representation
 
       let agreementStored = loadValue(account: Self.agreementKeychainAccount)
       let agreementLoaded = SecureEnclave.P256.Signing.PrivateKey(
           dataRepresentation: stored,
           authenticationContext: Self.context
         )
-      let agreementPublic = key.publicKey.x963Representation
 
       result([
-        "signingPublicKey": FlutterStandardTypedData(bytes: signingPublic),
-        "agreementPublicKey": FlutterStandardTypedData(bytes: agreementPublic),
+        "signingPublicKey": FlutterStandardTypedData(bytes: signingLoaded.publicKey.x963Representation),
+        "agreementSeed": FlutterStandardTypedData(bytes: agreementLoaded.rawRepresentation),
       ])
     } catch {
       result(FlutterError(
@@ -113,7 +111,7 @@ final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
 
       result([
         "signingPublicKey": FlutterStandardTypedData(bytes: generatedSigningKey.publicKey.x963Representation),
-        "agreementPublicKey": FlutterStandardTypedData(bytes: generatedAgreementKey.publicKey.x963Representation),
+        "agreementSeed": FlutterStandardTypedData(bytes: generatedAgreementKey.rawRepresentation),
       ])
     } catch {
       result(FlutterError(

@@ -8,7 +8,6 @@ const bool softwareIdentityEnabled =
 
 Future<Identity> createAppIdentity({
   SecureEnclaveSigning? signing,
-  void Function()? onKeyChanged,
   bool softwareIdentity = softwareIdentityEnabled,
 }) async {
   if (kDebugMode && softwareIdentity) {
@@ -23,15 +22,17 @@ Future<Identity> createAppIdentity({
       'A hardware-backed P-256 signing key is not available on this device.',
     );
   }
-  final signingPublicKey = await secureSigning.createOrLoad();
-  final agreementSeed = await secureSigning.createOrLoadAgreementKey();
-  if (secureSigning.keyChanged) {
-    onKeyChanged?.call();
+
+  KeyPair keyPair;
+  try {
+    keyPair = await secureSigning.getIdentity();
+  } on SecureEnclaveSigningException {
+    keyPair = await secureSigning.createIdentity();
   }
 
   return Identity.fromExternalSigner(
-    signingPublicKey: signingPublicKey,
-    agreementSeed: agreementSeed,
+    signingPublicKey: keyPair.publicSigningKey,
+    agreementSeed: keyPair.agreementSeed,
     signDigest: secureSigning.signDigest,
   );
 }

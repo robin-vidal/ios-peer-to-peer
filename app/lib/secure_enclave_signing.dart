@@ -10,6 +10,13 @@ class SecureEnclaveSigningException implements Exception {
   String toString() => 'SecureEnclaveSigningException($code): $message';
 }
 
+class KeyPair {
+  const KeyPair(this.publicSigningKey, this.agreementSeed);
+
+  final List<int> publicSigningKey;
+  final List<int> agreementSeed;
+}
+
 class SecureEnclaveSigning {
   SecureEnclaveSigning({MethodChannel? channel})
     : _channel =
@@ -32,39 +39,22 @@ class SecureEnclaveSigning {
     return value;
   }
 
-  Future<Uint8List> createOrLoad() async {
+  Future<KeyPair> getIdentity() async {
+    final result = await _invokeMap('getIdentity');
+
+    return KeyPair(
+      Uint8List.fromList(result['signingPublicKey'] as List<int>),
+      Uint8List.fromList(result['agreementSeed'] as List<int>),
+    );
+  }
+
+  Future<KeyPair> createIdentity() async {
     final result = await _invokeMap('createOrLoad');
-    keyChanged = keyChanged || result['keyChanged'] == true;
-    return _publicKey(result['publicKey']);
-  }
 
-  Future<Uint8List> getPublicKey() async {
-    return _publicKey(await _invoke('getPublicKey'));
-  }
-
-  Future<Uint8List> createOrLoadAgreementKey() async {
-    final nativeResult = await _invoke('createOrLoadAgreementKey');
-    Object? value = nativeResult;
-    if (nativeResult is Map) {
-      final result = nativeResult.cast<Object?, Object?>();
-      keyChanged = keyChanged || result['keyChanged'] == true;
-      value = result['agreementKey'];
-    }
-    if (value is! Uint8List && value is! List<int>) {
-      throw const SecureEnclaveSigningException(
-        'invalid-agreement-key',
-        'The native plugin returned no agreement key.',
-      );
-    }
-
-    final key = Uint8List.fromList(value as List<int>);
-    if (key.length != 32) {
-      throw SecureEnclaveSigningException(
-        'invalid-agreement-key',
-        'The agreement key must be exactly 32 bytes, got ${key.length}.',
-      );
-    }
-    return key;
+    return KeyPair(
+      Uint8List.fromList(result['signingPublicKey'] as List<int>),
+      Uint8List.fromList(result['agreementSeed'] as List<int>),
+    );
   }
 
   Future<Uint8List> signDigest(Uint8List digest) async {
@@ -95,24 +85,6 @@ class SecureEnclaveSigning {
 
   Future<void> deleteIdentity() async {
     await _invoke('deleteIdentity');
-  }
-
-  Uint8List _publicKey(Object? value) {
-    if (value is! Uint8List && value is! List<int>) {
-      throw const SecureEnclaveSigningException(
-        'invalid-public-key',
-        'The native plugin returned no public key.',
-      );
-    }
-
-    final bytes = Uint8List.fromList(value as List<int>);
-    if (bytes.length != 65 || bytes.first != 0x04) {
-      throw const SecureEnclaveSigningException(
-        'invalid-public-key',
-        'The public key must be 65 x963 bytes starting with 0x04.',
-      );
-    }
-    return bytes;
   }
 
   Future<Object?> _invoke(String method, [Object? arguments]) async {
