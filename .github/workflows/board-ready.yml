@@ -1,9 +1,9 @@
 name: board-ready
 
-# Moves an issue of the project board from Backlog to Ready once every issue
-# blocking it is closed. Reads the GitHub dependencies, not the "Blocked by"
-# line of the body. An issue that never had a blocker is left where it is, and
-# an issue in any other status is never touched: this only promotes.
+# Moves every issue of the project board from Backlog to Ready once no issue
+# blocking it is open, including an issue that never had a blocker. Reads the
+# GitHub dependencies, not the "Blocked by" line of the body. An issue in any
+# other status is never touched: this only promotes.
 
 on:
   issues:
@@ -86,7 +86,7 @@ jobs:
                             number
                             state
                             repository { nameWithOwner }
-                            issueDependenciesSummary { blockedBy totalBlockedBy }
+                            issueDependenciesSummary { blockedBy }
                           }
                         }
                       }
@@ -99,7 +99,6 @@ jobs:
               | select(.status.name == $from)
               | select(.content.state == "OPEN")
               | select(.content.repository.nameWithOwner == $repo)
-              | select(.content.issueDependenciesSummary.totalBlockedBy > 0)
               | select(.content.issueDependenciesSummary.blockedBy == 0)
               | "\(.id) \(.content.number)"')
 
