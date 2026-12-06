@@ -1,6 +1,7 @@
 import CryptoKit
 import Flutter
 import Foundation
+import LocalAuthentication
 import Security
 
 final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
@@ -9,6 +10,8 @@ final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
   private static let agreementKeychainAccount = "long-term-p256-agreement-key"
   private static let identityBaselineKeychainAccount = "long-term-p256-identity-baseline"
   private static let keychainService = "fr.epita.p2pchat.signing"
+
+  private static let context = LAContext()
 
   static func register(with registry: FlutterPluginRegistry) {
     guard let registrar = registry.registrar(forPlugin: channelName) else {
@@ -61,7 +64,8 @@ final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
       var keyChanged = false
       if let stored = try loadValue(account: Self.signingKeychainAccount) {
         if let loaded = try? SecureEnclave.P256.Signing.PrivateKey(
-          dataRepresentation: stored
+          dataRepresentation: stored,
+          authenticationContext: Self.context
         ) {
           key = loaded
           if let previousBaseline,
@@ -133,7 +137,8 @@ final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
 
     let key = try SecureEnclave.P256.Signing.PrivateKey(
       compactRepresentable: true,
-      accessControl: accessControl
+      accessControl: accessControl,
+      authenticationContext: Self.context
     )
     try storeValue(key.dataRepresentation, account: Self.signingKeychainAccount)
     return key
@@ -145,7 +150,7 @@ final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
       let previousBaseline = try loadValue(account: Self.identityBaselineKeychainAccount)
       var keyChanged = false
       if let stored = try loadValue(account: Self.agreementKeychainAccount),
-         let loaded = try? P256.KeyAgreement.PrivateKey(rawRepresentation: stored) {
+         let loaded = try? P256.KeyAgreement.PrivateKey(rawRepresentation: stored, authenticationContext: Self.context) {
         key = loaded
         if let previousBaseline,
            previousBaseline.count == 130,
@@ -156,7 +161,7 @@ final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
         if previousBaseline != nil && previousBaseline!.count == 130 {
           keyChanged = true
         }
-        let generated = P256.KeyAgreement.PrivateKey()
+        let generated = P256.KeyAgreement.PrivateKey(authenticationContext: Self.context)
         try storeValue(
           generated.rawRepresentation,
           account: Self.agreementKeychainAccount
@@ -289,7 +294,7 @@ final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
     guard let stored = try loadValue(account: Self.signingKeychainAccount) else {
       return nil
     }
-    return try SecureEnclave.P256.Signing.PrivateKey(dataRepresentation: stored)
+    return try SecureEnclave.P256.Signing.PrivateKey(dataRepresentation: stored, authenticationContext: Self.context)
   }
 
   private func loadValue(account: String) throws -> Data? {
