@@ -74,3 +74,5 @@ Method and rules are in [README.md](README.md).
 > chacun doit avoir son fichier de prompts et un fichier global qui importe les autres
 
 > #127 monte la version de Go pour ce projet a 1.27.4
+
+> J'ai l'impression que certaines CI se trigger même quand ça sert à rien
