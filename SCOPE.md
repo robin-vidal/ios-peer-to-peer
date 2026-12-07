@@ -31,9 +31,9 @@ A finding stays private until it is fixed. This repository is public, so its iss
 
 One report per finding, within the day:
 
-- open a draft security advisory on this repository, under Security, Advisories, New draft security advisory. A draft is readable by the maintainers only
+- report it on this repository, under Security, Advisories, Report a vulnerability. The form is open to any GitHub account and needs no access to the repository. What you write there is readable by you and the maintainers, nobody else
 - describe the weakness and its impact and state a severity. Do not attach a working attack: no exploit code, no payload that reproduces it as is
-- if you cannot open an advisory, send the finding to the contact below and ask for access. Do not open an issue in the meantime
+- if the form is unreachable, send the finding to the contact below. Do not open an issue in the meantime
 - #47 tracks the audit, not its findings. It records that the cross audit is running and links each advisory once it is published, which happens after the fix
 
 ## Contact
