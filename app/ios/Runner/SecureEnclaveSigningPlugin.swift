@@ -34,9 +34,9 @@ final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
     case "isAvailable":
       result(SecureEnclave.isAvailable)
     case "getIdentity":
-      getIdentity()
+      getIdentity(result: result)
     case "createIdentity":
-      createidentity()
+      createIdentity(result: result)
     case "signDigest":
       signDigest(call.arguments, result: result)
     case "deleteIdentity":
@@ -57,15 +57,15 @@ final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
     }
 
     do {
-      let signingStored = loadValue(account: Self.signingKeychainAccount)
-      let signingLoaded = SecureEnclave.P256.Signing.PrivateKey(
-          dataRepresentation: stored,
+      let signingStored = try loadValue(account: Self.signingKeychainAccount)
+      let signingLoaded = try SecureEnclave.P256.Signing.PrivateKey(
+          dataRepresentation: signingStored,
           authenticationContext: Self.context,
         )
 
-      let agreementStored = loadValue(account: Self.agreementKeychainAccount)
-      let agreementLoaded = SecureEnclave.P256.Signing.PrivateKey(
-          dataRepresentation: stored,
+      let agreementStored = try loadValue(account: Self.agreementKeychainAccount)
+      let agreementLoaded = try SecureEnclave.P256.KeyAgreement.PrivateKey(
+          dataRepresentation: agreementStored,
           authenticationContext: Self.context,
         )
 
@@ -105,21 +105,14 @@ final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
         )
       }
 
-      let generatedSigningKey = P256.KeyAgreement.PrivateKey(
-        authenticationContext: Self.context,
-        compactRepresentable: true,
-        accessControl: accessControl,)
+      let generatedSigningKey = try createPrivateKey()
       try storeValue(
         generatedSigningKey.rawRepresentation,
         account: Self.signingKeychainAccount
       )
 
-      let generatedAgreementKey = P256.KeyAgreement.PrivateKey(
-        authenticationContext: Self.context,
-        compactRepresentable: true,
-        accessControl: accessControl,
-        )
-        try storeValue(
+      let generatedAgreementKey = try P256.KeyAgreement.PrivateKey()
+      try storeValue(
         generatedAgreementKey.rawRepresentation,
         account: Self.agreementKeychainAccount
       )
