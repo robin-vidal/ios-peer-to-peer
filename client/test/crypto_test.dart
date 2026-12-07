@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:pointycastle/export.dart' show InvalidCipherTextException;
-import 'package:registry_client/registry_client.dart' show ProtocolException;
+import 'package:registry_client/registry_client.dart'
+    show DecryptionException, ProtocolException, RegistryException;
 import 'package:registry_client/src/crypto.dart';
 import 'package:test/test.dart';
 
@@ -73,7 +73,7 @@ void main() {
         associatedData: edited,
         ciphertext: sealed,
       ),
-      throwsA(isA<InvalidCipherTextException>()),
+      throwsA(isA<DecryptionException>()),
     );
   });
 
@@ -94,7 +94,7 @@ void main() {
         associatedData: header,
         ciphertext: sealed,
       ),
-      throwsA(isA<InvalidCipherTextException>()),
+      throwsA(isA<DecryptionException>()),
     );
   });
 
@@ -148,6 +148,61 @@ void main() {
         ),
         throwsA(isA<ProtocolException>()),
         reason: 'open accepted a $length byte key',
+      );
+    }
+  });
+
+  test('a ciphertext shorter than the tag is refused', () {
+    for (var length = 0; length < gcmTagLength; length++) {
+      expect(
+        () => aesGcmOpen(
+          key: key,
+          nonce: nonce,
+          associatedData: header,
+          ciphertext: Uint8List(length),
+        ),
+        throwsA(isA<ProtocolException>()),
+        reason: 'open accepted a $length byte ciphertext',
+      );
+    }
+  });
+
+  test('a tag alone that does not verify is a decryption failure', () {
+    expect(
+      () => aesGcmOpen(
+        key: key,
+        nonce: nonce,
+        associatedData: header,
+        ciphertext: Uint8List(gcmTagLength),
+      ),
+      throwsA(isA<DecryptionException>()),
+    );
+  });
+
+  test('every failure to open is a RegistryException', () {
+    final sealed = aesGcmSeal(
+      key: key,
+      nonce: nonce,
+      associatedData: header,
+      plaintext: plaintext,
+    );
+    final flipped = Uint8List.fromList(sealed)..[0] ^= 0xff;
+
+    for (final ciphertext in <Uint8List>[
+      Uint8List(0),
+      Uint8List(gcmTagLength - 1),
+      Uint8List(gcmTagLength),
+      flipped,
+    ]) {
+      expect(
+        () => aesGcmOpen(
+          key: key,
+          nonce: nonce,
+          associatedData: header,
+          ciphertext: ciphertext,
+        ),
+        throwsA(isA<RegistryException>()),
+        reason: 'a ${ciphertext.length} byte ciphertext escaped the contract',
       );
     }
   });

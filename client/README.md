@@ -92,7 +92,7 @@ Verifying the author is the caller's job to request: pass the card of the peer y
 
 ## Errors
 
-Every `ERR` token from the server maps to a subclass of `ServerErrorException`, so `TooManyRecipientsException` and `StaleChallengeException` are caught by type rather than by string. `ProtocolException` covers a reply that does not fit the grammar, `CertificatePinException` a fingerprint mismatch.
+Every `ERR` token from the server maps to a subclass of `ServerErrorException`, so `TooManyRecipientsException` and `StaleChallengeException` are caught by type rather than by string. `ProtocolException` covers a reply that does not fit the grammar, `CertificatePinException` a fingerprint mismatch, `DecryptionException` an AES-GCM tag that does not verify.
 
 ## Tests
 

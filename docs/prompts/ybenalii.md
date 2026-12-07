@@ -42,3 +42,15 @@ Method and rules are in [README.md](README.md).
 > dis-moi si ce vecteur couvre vraiment le nonce et la derivation de cle et la signature et l'encodage des champs ou s'il me faut un vecteur par element
 > le zero nonce reste sur pour lesblobs prce que chaque cle derive d'une paire ephemere neuve
 > ce raisonnement ne tient pls pour une cle de session qui scelle beaucoup de trames
+
+## 124
+> dans client/lib/src/crypto.dart quand aesGcmOpen recoit un tag qui ne verifie pas quelle exception sort exactement et pourquoi est-ce un probleme pour un code qui attrape RegistryException avec un switch exhaustif sur la hierarchie scellee ? Et que se passe-t-il pour un ciphertext de 0 a 16 octets ?
+
+> dans _aesGcm de crypto.dart je veux traduire InvalidCipherTextException en une nouvelle DecryptionException qui etend RegistryException et refuser un ciphertext plus court que gcmTagLength avec une ProtocolException afin qu'aucune erreur de PointyCastle ne sorte du package. Ou placer le controle de longueur pour qu'il ne s'applique qu'au dechiffrement et quels sont les autres changements a faire dans exceptions.dart address_blob.dart et client/README.md ?
+
+> address_blob.dart je remplace on InvalidCipherTextException par on DecryptionException afin que le blob ne depende plus du type d'erreur de PointyCastle. Est-ce que je peux reduire l'import de package:pointycastle/export.dart a show ECPrivateKey et est-ce que le comportement de AddressBlob.open reste le meme pour un blob altere ou destine a quelqu'un d'autre ?
+
+> dans client/test/crypto_test.dart je remplace les attentes InvalidCipherTextException par DecryptionException afin de tester le contrat et non la librairie. Quels tests ajouter pour couvrir chaque longueur de 0 a 15 octets un tag de 16 octets qui ne verifie pas et un test qui prouve que tout echec d'ouverture est une RegistryException ?
+
+> comme ca ?
+

@@ -228,6 +228,12 @@ Uint8List _aesGcm({
       'an AES-GCM nonce must be $gcmNonceLength bytes, got ${nonce.length}',
     );
   }
+  if (!forEncryption && input.length < gcmTagLength) {
+    throw ProtocolException(
+      'an AES-GCM ciphertext must be at least $gcmTagLength bytes, '
+      'got ${input.length}',
+    );
+  }
 
   final cipher = GCMBlockCipher(AESEngine())
     ..init(
@@ -239,5 +245,9 @@ Uint8List _aesGcm({
         Uint8List.fromList(associatedData),
       ),
     );
-  return cipher.process(Uint8List.fromList(input));
+  try {
+    return cipher.process(Uint8List.fromList(input));
+  } on InvalidCipherTextException {
+    throw const DecryptionException('the AES-GCM tag does not verify');
+  }
 }
