@@ -85,7 +85,8 @@ func main() {
 				handleConnection(conn, reg, connID)
 			}()
 		default:
-			conn.Close()
+			// Refused for lack of a slot: a failed close leaves nothing to recover.
+			_ = conn.Close()
 		}
 	}
 }
@@ -137,7 +138,8 @@ func handleConnection(conn net.Conn, reg *Registry, connID uint64) {
 		case "HELLO":
 			handshakes++
 			if handshakes > maxHandshakes {
-				reply("ERR too-many-handshakes")
+				// Last word before closing: the connection is dropped either way.
+				_ = reply("ERR too-many-handshakes")
 				return
 			}
 			err = h.hello(reply, fields)
@@ -153,7 +155,8 @@ func handleConnection(conn net.Conn, reg *Registry, connID uint64) {
 		case "FETCH":
 			err = doFetch(reg, reply, fields, h.id)
 		case "QUIT":
-			reply("BYE")
+			// Last word before closing: the connection is dropped either way.
+			_ = reply("BYE")
 			return
 		default:
 			err = reply("ERR unknown-command")
