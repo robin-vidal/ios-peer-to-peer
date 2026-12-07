@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:pointycastle/export.dart' show ECPrivateKey;
+
 import 'codec.dart';
 import 'contact_card.dart';
 import 'crypto.dart';
