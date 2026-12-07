@@ -1,8 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
-
-import 'package:pointycastle/export.dart';
-
+import 'package:pointycastle/export.dart' show ECPrivateKey;
 import 'codec.dart';
 import 'contact_card.dart';
 import 'crypto.dart';
@@ -79,7 +77,7 @@ class AddressBlob {
         associatedData: Uint8List(0),
         ciphertext: sealed,
       );
-    } on InvalidCipherTextException {
+    } on DecryptionException {
       throw const BlobAuthenticityException(
         'address blob is not sealed for this identity',
       );
