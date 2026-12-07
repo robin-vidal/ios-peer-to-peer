@@ -37,9 +37,9 @@ internal class AndroidHardwareIdentity(
 
         try {
             when (call.method) {
-                "createOrLoad" -> result.success(createOrLoadSigningKey())
+                "createIdentity" -> result.success(createIdentity())
+                "getIdentity" -> result.success(getIdentity())
                 "getPublicKey" -> result.success(loadSigningKey().second)
-                "createOrLoadAgreementKey" -> result.success(createOrLoadAgreementKey())
                 "signDigest" -> {
                     val digest = call.arguments as? ByteArray
                     if (digest == null || digest.size != 32) {
@@ -93,88 +93,55 @@ internal class AndroidHardwareIdentity(
         }
     }
 
-    private fun createOrLoadSigningKey(): Map<String, Any> {
-        val baseline = readBaseline()
-        var keyChanged = false
-        val pair = try {
-            if (keyStore().containsAlias(SIGNING_ALIAS)) {
-                try {
-                    loadSigningKey().first
-                } catch (_: Exception) {
-                    keyStore().deleteEntry(SIGNING_ALIAS)
-                    keyChanged = baseline != null
-                    generateSigningKey(SIGNING_ALIAS)
-                }
-            } else {
-                keyChanged = baseline != null
-                generateSigningKey(SIGNING_ALIAS)
+    private fun createIdentity(): Map<String, Any> {
+        try {
+            deleteIdentity()
+
+            val signingPair =  generateSigningKey(SIGNING_ALIAS)
+            if (!isInsideSecureHardware(signingPair.private)) {
+                keyStore().deleteEntry(SIGNING_ALIAS)
+                throw IdentityException(
+                    "secure-hardware-unavailable",
+                    "Android Keystore did not create a hardware-backed signing key.",
+                )
             }
+
+            val agreementPair = createAgreementKey()
+            saveAgreementKey(agreementPair.first, agreementPair.second)
+
+            saveBaseline(x963(signingPair.public) + agreementPair.second)
+
+            return mapOf(
+                "signingPublicKey" to x963(signingPair.public),
+                "agreementSeed" to fixedBytes(agreementPair.first.s, PRIVATE_KEY_SIZE),
+            )
         } catch (error: IdentityException) {
             throw error
         } catch (error: Exception) {
             throw IdentityException(
                 "key-creation-failed",
-                error.message ?: "Hardware-backed P-256 signing key creation failed.",
+                error.message ?: "Hardware-backed keys creation failed.",
             )
         }
-
-        if (!isInsideSecureHardware(pair.private)) {
-            keyStore().deleteEntry(SIGNING_ALIAS)
-            throw IdentityException(
-                "secure-hardware-unavailable",
-                "Android Keystore did not create a hardware-backed signing key.",
-            )
-        }
-
-        val publicKey = x963(pair.public)
-        if (baseline != null) {
-            if (baseline.size != IDENTITY_SIZE ||
-                !baseline.copyOfRange(0, PUBLIC_KEY_SIZE).contentEquals(publicKey)
-            ) {
-                keyChanged = true
-            }
-        }
-        return mapOf("publicKey" to publicKey, "keyChanged" to keyChanged)
     }
 
-    private fun createOrLoadAgreementKey(): Map<String, Any> {
-        val previousBaseline = readBaseline()
-        val agreement = try {
-            loadAgreementKey()
-        } catch (_: Exception) {
-            null
-        }
-        var keyChanged = false
-        val (privateKey, publicKey) = if (agreement != null) {
-            agreement
-        } else {
-            keyChanged = previousBaseline != null
-            createAgreementKey().also { saveAgreementKey(it.first, it.second) }
-        }
+    private fun getIdentity(): Map<String, Any> {
+        try {
+            val agreementPair = loadAgreementKey()
+            val signingPair = loadSigningKey()
 
-        val signingPublicKey = try {
-            x963(loadSigningKey().first.public)
+            return mapOf(
+                "signingPublicKey" to x963(signingPair.first.public),
+                "agreementSeed" to fixedBytes(agreementPair.first.s, PRIVATE_KEY_SIZE),
+            )
+        } catch (error: IdentityException) {
+            throw error
         } catch (error: Exception) {
             throw IdentityException(
                 "key-load-failed",
-                error.message ?: "The Android Keystore signing key could not be loaded.",
+                error.message ?: "Hardware-backed keys loading failed.",
             )
         }
-        if (previousBaseline != null) {
-            if (previousBaseline.size != IDENTITY_SIZE ||
-                !previousBaseline.copyOfRange(0, PUBLIC_KEY_SIZE)
-                    .contentEquals(signingPublicKey) ||
-                !previousBaseline.copyOfRange(PUBLIC_KEY_SIZE, IDENTITY_SIZE)
-                    .contentEquals(publicKey)
-            ) {
-                keyChanged = true
-            }
-        }
-        saveBaseline(signingPublicKey + publicKey)
-        return mapOf(
-            "agreementKey" to fixedBytes(privateKey.s, PRIVATE_KEY_SIZE),
-            "keyChanged" to keyChanged,
-        )
     }
 
     private fun signDigest(digest: ByteArray): ByteArray {
@@ -254,9 +221,17 @@ internal class AndroidHardwareIdentity(
         return privateKey to x963(pair.public)
     }
 
-    private fun loadAgreementKey(): Pair<ECPrivateKey, ByteArray>? {
-        val privateEncoded = preferences.getString(AGREEMENT_PRIVATE, null) ?: return null
-        val publicEncoded = preferences.getString(AGREEMENT_PUBLIC, null) ?: return null
+    private fun loadAgreementKey(): Pair<ECPrivateKey, ByteArray> {
+        val privateEncoded = preferences.getString(AGREEMENT_PRIVATE, null)
+        val publicEncoded = preferences.getString(AGREEMENT_PUBLIC, null)
+
+        if (privateEncoded == null || publicEncoded == null) {
+            throw IdentityException(
+                "key-load-failed",
+                "The Android Keystore agreement key could not be loaded.",
+            )
+        }
+
         val factory = KeyFactory.getInstance("EC")
         val privateKey = factory.generatePrivate(
             PKCS8EncodedKeySpec(Base64.decode(privateEncoded, Base64.NO_WRAP)),
