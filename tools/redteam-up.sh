@@ -6,7 +6,9 @@ set -eu
 # seeds two identities and runs one publish and fetch against it. Everything it
 # generates lives in redteam/, which is ignored by git.
 #
-#   REDTEAM_HOST  address the testers dial, put in the certificate (127.0.0.1)
+#   REDTEAM_HOST  address to bind and put in the certificate (127.0.0.1), which
+#                 is also the address the testers dial. The default keeps the
+#                 target on loopback: exposing it to a network is explicit
 #   REDTEAM_PORT  port to listen on (8443)
 #
 # Stop the target with: kill "$(cat redteam/server.pid)"
@@ -22,13 +24,9 @@ fail() {
   exit 1
 }
 
-for tool in go openssl dart nc; do
+for tool in go openssl dart; do
   command -v "$tool" >/dev/null 2>&1 || fail "$tool is not installed"
 done
-
-if nc -z 127.0.0.1 "$port" 2>/dev/null; then
-  fail "port $port is already in use, pick another with REDTEAM_PORT"
-fi
 
 if [ -f "$state/server.pid" ] && kill -0 "$(cat "$state/server.pid")" 2>/dev/null; then
   fail "a target is already running, stop it with: kill \"\$(cat redteam/server.pid)\""
@@ -54,25 +52,43 @@ fingerprint=$(openssl x509 -in "$state/server.crt" -noout -fingerprint -sha256 \
 (cd "$root/registry-server" && go build -o "$state/registry-server" .) \
   || fail "the registry server does not build"
 
-REGISTRY_ADDR=":$port" \
+# The target is torn down unless the script reaches the end: a half started or
+# failing run never leaves a listener behind.
+server_pid=""
+cleanup() {
+  [ -n "$server_pid" ] || return 0
+  kill "$server_pid" 2>/dev/null || true
+  rm -f "$state/server.pid"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+REGISTRY_ADDR="$host:$port" \
 REGISTRY_TLS_CERT="$state/server.crt" \
 REGISTRY_TLS_KEY="$state/server.key" \
   nohup "$state/registry-server" > "$state/server.log" 2>&1 &
-echo $! > "$state/server.pid"
+server_pid=$!
+echo "$server_pid" > "$state/server.pid"
 
 tries=0
 until grep -q 'listening' "$state/server.log" 2>/dev/null; do
   tries=$((tries + 1))
-  if [ "$tries" -gt 50 ] || ! kill -0 "$(cat "$state/server.pid")" 2>/dev/null; then
+  if [ "$tries" -gt 50 ] || ! kill -0 "$server_pid" 2>/dev/null; then
     cat "$state/server.log" >&2
-    fail "the registry server did not start"
+    fail "the registry server did not start, the log above says why. If the port is taken, pick another with REDTEAM_PORT"
   fi
   sleep 0.2
 done
 
-(cd "$root/client" && dart pub get >/dev/null && \
+# --enforce-lockfile, so a Dart older than the one the lockfile was resolved
+# with fails here instead of silently downgrading the dependencies the red team
+# is meant to audit.
+(cd "$root/client" && dart pub get --enforce-lockfile >/dev/null && \
   dart run tool/redteam_driver.dart "$host" "$port" "$fingerprint" "$state") \
-  || fail "the smoke test against the target failed"
+  || fail "the smoke test against the target failed. If pub refused the lockfile, install the Dart version SCOPE.md states"
+
+server_pid=""
 
 cat <<EOF
 

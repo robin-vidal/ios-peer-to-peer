@@ -68,9 +68,12 @@ Future<Identity> _seeded(Directory dir, String name) async {
     return Identity.fromJson(json);
   }
   final identity = await Identity.generate();
-  await file.writeAsString(jsonEncode(await identity.toJson()));
+  // The file is created empty and locked down before the seed is written, so
+  // the private key never exists under the ambient umask.
+  await file.create();
   if (!Platform.isWindows) {
     await Process.run('chmod', <String>['600', file.path]);
   }
+  await file.writeAsString(jsonEncode(await identity.toJson()));
   return identity;
 }
