@@ -58,7 +58,7 @@ final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
 
     do {
       guard let signingStored = try loadValue(account: Self.signingKeychainAccount) else {
-        throw SigningPluginError.keyNotFound()
+        throw SigningPluginError.keyNotFound
       }
       let signingLoaded = try SecureEnclave.P256.Signing.PrivateKey(
           dataRepresentation: signingStored,
@@ -66,7 +66,7 @@ final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
         )
 
       guard let agreementStored = try loadValue(account: Self.agreementKeychainAccount) else {
-        throw SigningPluginError.keyNotFound()
+        throw SigningPluginError.keyNotFound
       }
       let agreementLoaded = try SecureEnclave.P256.KeyAgreement.PrivateKey(
           dataRepresentation: agreementStored,
@@ -98,16 +98,6 @@ final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
 
     do {
       var accessControlError: Unmanaged<CFError>?
-    guard let accessControl = SecAccessControlCreateWithFlags(
-        nil,
-        kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
-        [.privateKeyUsage, .biometryCurrentSet],
-        &accessControlError
-      ) else {
-        throw SigningPluginError.accessControlCreation(
-          accessControlError?.takeRetainedValue()
-        )
-      }
 
       let generatedSigningKey = try createPrivateKey()
 
@@ -123,7 +113,7 @@ final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
 
       result([
         "signingPublicKey": FlutterStandardTypedData(bytes: generatedSigningKey.publicKey.x963Representation),
-        "agreementSeed": FlutterStandardTypedData(bytes: generatedAgreementKey.rawRepresentation),
+        "agreementSeed": FlutterStandardTypedData(bytes: generatedAgreementKey.dataRepresentation),
       ])
     } catch {
       result(FlutterError(
