@@ -33,7 +33,8 @@ short=$(git rev-parse --short=7 "$commit")
 [ -d audit ] && [ -n "$(ls -A audit)" ] || die "audit/ is missing or empty"
 [ -z "$(git ls-files audit)" ] || die "files under audit/ are tracked by git"
 [ -z "$(find audit -type l)" ] || die "audit/ contains symlinks"
-
+[ -z "$(git log --all --oneline -- audit '*.7z' '*.zip')" ] \
+  || die "audit/ or an archive appears in the git history"
 archive="audit-$(date +%Y-%m-%d)-$short.7z"
 [ ! -e "$archive" ] || die "$archive already exists"
 git check-ignore -q "$archive" || die "$archive would not be ignored by git"
