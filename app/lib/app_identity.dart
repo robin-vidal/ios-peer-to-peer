@@ -1,11 +1,20 @@
+import 'package:flutter/foundation.dart';
 import 'package:registry_client/registry_client.dart';
 
 import 'secure_enclave_signing.dart';
 
+const bool softwareIdentityEnabled =
+    kDebugMode && bool.fromEnvironment('P2P_SOFTWARE_IDENTITY');
+
 Future<Identity> createAppIdentity({
   SecureEnclaveSigning? signing,
   void Function()? onKeyChanged,
+  bool softwareIdentity = softwareIdentityEnabled,
 }) async {
+  if (kDebugMode && softwareIdentity) {
+    return Identity.generate();
+  }
+
   final secureSigning = signing ?? SecureEnclaveSigning();
   secureSigning.keyChanged = false;
   if (!await secureSigning.isAvailable) {

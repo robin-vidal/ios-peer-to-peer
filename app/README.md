@@ -15,6 +15,22 @@ preferences. The agreement key remains software-backed and is persisted by the
 native platform plugin. The app checks hardware availability, initializes the
 identity at launch, and displays initialization errors.
 
+A software identity exists for development only, for example on the macOS
+demo device. It is chosen at compile time, never at run time: it needs a debug
+build and an explicit define, and it is compiled out of profile and release
+builds. There is no setting and no fallback that switches to it while the app
+runs, since that would let an attacker downgrade the key custody. The software
+identity is generated at each launch and is not persisted.
+Tests reach that branch through the `softwareIdentity` parameter of
+`createAppIdentity`, which defaults to the compile time value and is ignored
+outside debug builds, so the suite passes with and without the define.
+
+```sh
+flutter run --debug --dart-define=P2P_SOFTWARE_IDENTITY=true
+```
+
+Both paths derive the id the same way, from the two public keys.
+
 Protocol and server: [docs/protocol.md](../docs/protocol.md). Dart SDK:
 [client](../client).
 
