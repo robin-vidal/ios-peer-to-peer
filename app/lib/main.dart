@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:p2pchat/pages/chat/chat.dart';
 import 'package:p2pchat/pages/my_card/my_card.dart';
+import 'package:p2pchat/pages/settings.dart';
 import 'package:p2pchat/theme/ios27/ios27_theme.dart';
 import 'package:p2pchat/widgets/bottom_nav_bar.dart';
 import 'package:registry_client/registry_client.dart';
