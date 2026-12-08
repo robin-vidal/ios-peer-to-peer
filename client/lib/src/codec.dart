@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'exceptions.dart';
@@ -26,6 +27,18 @@ Uint8List hexDecode(String text) {
     out[i] = parsed;
   }
   return out;
+}
+
+Uint8List decodeBase64Field(
+  String text, {
+  required String name,
+  Base64Codec codec = base64,
+}) {
+  try {
+    return codec.decode(text);
+  } on FormatException {
+    throw ProtocolException('the $name field is not valid base64');
+  }
 }
 
 bool constantTimeEquals(List<int> a, List<int> b) {

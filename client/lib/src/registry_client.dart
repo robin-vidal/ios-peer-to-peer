@@ -1,7 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
-
 import 'address_blob.dart';
 import 'codec.dart';
 import 'contact_card.dart';
@@ -91,7 +89,7 @@ class RegistryClient {
       fields: 2,
     );
 
-    final nonce = base64.decode(challenge[1]);
+    final nonce = decodeBase64Field(challenge[1], name: 'challenge');
     final signature = await identity.sign(<int>[
       ...utf8.encode(authDomain),
       ...nonce,
@@ -153,7 +151,7 @@ class RegistryClient {
     return AddressBlob.open(
       recipient: _identity,
       author: of,
-      blob: Uint8List.fromList(base64.decode(blob[2])),
+      blob: decodeBase64Field(blob[2], name: 'blob'),
       maxAge: maxAge,
     );
   }
