@@ -1,7 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:p2pchat/app_identity.dart';
 import 'package:p2pchat/pages/chat/chat.dart';
 import 'package:p2pchat/pages/my_card/my_card.dart';
 import 'package:p2pchat/pages/settings.dart';
@@ -10,12 +9,9 @@ import 'package:p2pchat/widgets/bottom_nav_bar.dart';
 import 'package:registry_client/registry_client.dart';
 import 'package:p2pchat/pages/splash_screen.dart';
 
-const String registryHost = "";
-const int registryPort = 0;
-const String pinnedSha256 = "";
-
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  dotenv.load(fileName: "assets/.env");
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   runApp(const MyApp());
 }
@@ -30,30 +26,6 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> {
-  String? _identityId;
-  bool keyChanged = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _setupApp();
-  }
-
-  Future<void> _loadEnv() async {
-    await dotenv.load();
-    setState(() {
-      /* Apply env value to children, especially Settings page */
-    });
-  }
-
-  Future<void> _setupApp() async {
-    _loadEnv();
-    final identity = await getAppIdentity();
-    setState(() {
-      // _identityId = identity.id;
-    });
-  }
-
   // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
@@ -74,19 +46,23 @@ class Home extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final registryHost = dotenv.env['REGISTRY_HOST'] ?? '0.0.0.0';
+    final registryPort = dotenv.env['REGISTRY_PORT'] ?? '9000';
+    final registryPineedCertificat =
+        dotenv.env['REGISTRY_PINNED_CERIFICAT'] ?? '';
+
     return BottomNavBar(
       homeWidget: Chat(
         registryHost: registryHost,
-        registryPort: registryPort,
-        pinnedSha256: pinnedSha256,
+        registryPort: int.parse(registryPort),
+        pinnedSha256: registryPineedCertificat,
         appIdentity: identity,
       ),
       codeWidget: MyCard(188),
       settingsWidget: Settings(
         shortFingerprint: identity.id,
-        registry: dotenv.env['REGISTRY'] ?? 'Loading...',
-        pinnedCertificat:
-            dotenv.env['REGISTRY_PINNED_CERIFICAT'] ?? 'Loading...',
+        registry: "$registryHost:$registryPort",
+        pinnedCertificat: registryPineedCertificat,
         onDeleteClick: () {},
       ),
     );
