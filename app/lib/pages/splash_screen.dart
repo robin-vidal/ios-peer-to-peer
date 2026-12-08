@@ -21,7 +21,7 @@ class _SplashScreenState extends State<SplashScreen> {
         );
       } else {
         final navigator = Navigator.of(context);
-        navigator.pushReplacement(
+        navigator.push(
           MaterialPageRoute(
             builder: (context) => YourData(
               onCensentGiven: () {
