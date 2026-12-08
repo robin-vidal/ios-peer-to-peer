@@ -246,3 +246,313 @@ Method and rules are in [README.md](README.md).
 99. [Screenshot: the Actions run "Ci/code scanning #3", all jobs green]
     And where do I go then
 
+100. Is there a document for stride microsoft
+
+101. So I start with which one exacly
+
+102. What is the paper about and what does it have to do with stride
+
+103. So by conventions the first step of the stride analysis should be a diagram ?
+
+104. What is a data flow diagram
+
+105. [Screenshot: section 6.4.1 "Diagram" of the Microsoft threat modeling chapter]
+     it does not talk about dataflow here, is it the convention?
+
+106. Ok. And is there a typical known template for this purpose?
+
+107. Is owasp threat dragon widely use ? Can you check
+
+108. I'm on linux, is there any way to use it on linux easily?
+
+109. And how does threat dragon works? is it just a diagram builder tool or does it analyse my code
+
+110. And threat dragon is entirely json versionnable?
+
+111. How could I integrate it in a devsecops pipeline. Not sure I understood
+
+112. I think it makes no sense since the vulnerability will be detected in the code first before threat dragon is even updated:
+
+     > This is the automated part. Threat Dragon doesn't run in the pipeline; the pipeline just reads the JSON with `jq`. The simplest useful check is: "fail the build if a high-severity threat is still open."
+
+113. Ok I see. How do I run threat dragon on linux
+
+114. Is it one single file for the whole data flow diagram?
+
+115. And once the diagram is made what is that?
+
+     > Break
+     > The second phase is to apply a threat modeling technique to the information that you gathered for the diagram. This phase could be based on a manual approach to threat modeling or an automated tool-based approach such as Microsoft Threat Modeling or PASTA (Chapter 8).
+
+116. So this is the actual stride document I need to build?
+     [Pasted: body of issue #44 "stride dossier", one table per trust boundary, identity key lifecycle and known limits]
+
+117. [Screenshot: the dense Threat Dragon "system data flow" diagram]
+     Is there a way to add colors or make it more readable? It looks dense and hard to read:
+
+118. So level zero countain main domains? So for example in a microservice architecture it would be all services
+
+119. So level 0 the data flow between my software and the exterior. Level 1 all the services. Level 2: the inside of each service?
+
+120. [Screenshot: Claude Code asking which split to build in audit/stride/threat-model.json, with three options]
+     What is the best
+
+121. So the problem with one is that it's less security focused?
+
+122. So it's either I do a stride by components or a stride by communication domains? lke tcp, http etc
+
+123. I don't see the problem with 1 for the 5 categories then
+
+124. What convention?
+
+     > The convention we discussed solves this anyway: level 2 is done per part that needs it, not as a single big diagram. If you split the level 2 of option 1 per area, you get the hybrid I suggested. So the two options are almost the same thing; the only question is whether level 2 is one diagram or five.
+
+125. So what is the textbook convention, give an example
+
+126. And what does the issue ask for, what type of diagram would be the best for:
+     [Pasted: body of issue #44 with its acceptance criteria]
+
+127. So this?
+
+     > 2. Three trust zones
+     > One diagram each for the user's iPhone (app + key custody), the registry host and its TLS channel, and the peer-to-peer link with the contact's device (transport, message layer, QR).
+
+128. I want to do more. So what would be the best
+
+129. Ok, what is a trust boundary and what is key custody and registry host. Each diagram is a layer in which the data go?
+
+130. So each component of the diagrams will be a part of the app where the data goes from trusted to untrusted/
+
+131. So concretly each diagram in the six diagrams method, is for what
+
+132. So diagrams are for each letter of the stride model?
+
+133. Is it conventionnal? It looks very abstract and hard to understand:
+
+     > Scope, one table per trust boundary:
+     > registry server and its TLS channel; peer to peer transport between two devices; message layer: signing, sequences, acks; key custody: Secure Enclave, Keychain, Face ID gate; contact exchange by QR, in person
+
+134. I have the right to modify the issues so how could I change the issue to respect conventions of a stride template
+
+135. Explain again what is a trust boundary
+
+136. So this is not currently in the propositions?
+     [Pasted: the three split options Claude Code offered]
+
+137. What does sdl means and where did microsoft wrote about the standard sdl structure
+
+138. Tu en penses quoi ?
+     [Pasted: draft comment closing issue #44 as not planned and splitting it into new issues]
+
+139. Remplace ca en disant juste que je vais diviser en plusieurs issues a la place:
+
+     > The acceptance criteria of this issue (traces for spoofing, tampering and EoP, the identity key lifecycle as three accepted risks, the known limits, and the not-committed rule tied to #91 / #55) would move to issues 3–4 so nothing is lost.
+
+140. Ce serait bien tu penses?
+
+141. Est-ce que le markdown est vraiment la convention ici ? Pour le 1. par exemple
+
+142. [Attached: step 1 draft, `requirements.md`]
+     Est-ce que c'est correcte ? Et est-ce qu'il y aurait une possibilite de le rendre plus minimaliste et lisible:
+
+143. Tu peux m'envoyer le document complet update
+
+144. Est-ce que c'est vraiment une bonne idee de citer les pr dans le document ? Cest une convention?
+
+145. OK, enleve les pr citees alors
+
+146. Mais il y a encore tous les #55 etc, il faut pas enlever ca ?
+
+147. Donc ca c'est conventionnel ?
+
+148. Et ca c'est conventionnel ? `A` assets, `R` requirements, `N` non goals, `T` trusted and `U` untrusted assumptions.
+
+149. [Attached: shorter step 1 draft]
+     Comme ca tu en penses quoi ?
+
+150. Il n'y a pas un template qui existe deja pour ca ?
+
+151. Tu penses quoi de ce prompt?
+
+     > OK, now do the issue 138. DO not commit. And based it on the conventions from mdn for the naming etc:
+     > https://developer.mozilla.org/en-US/docs/Web/Security/Threat_modeling
+
+152. [Attached: step 1 `requirements.md` rewritten on the MDN conventions]
+     Comme ca ?
+
+153. Ok corrige ces points et envoi le document
+
+154. Tu peux ajouter en haut que c'est base sur les conventions mdn
+
+155. Tu veux dire quoi par la ?
+
+     > MDN has no prefix for requirements, non goals or assumptions, so this document adds SR, NG and AS, and leaves T (threats) and R (responses) to the later steps.
+
+156. Et ca signifie quoi TLP:AMBER ?
+
+157. [Screenshots: Threat Dragon Level 0 context and Level 1 system diagrams]
+     Tu penses quoi des schemas ?
+
+158. C'etait ca l'issue :
+     [Pasted: body of issue #139, data-flow diagrams, with its acceptance criteria]
+
+159. Mais tu penses que ca aurait ete mieux de le faire d'une maniere differente ?
+
+160. Et j'export en pdf ou svg
+
+161. Et comment lire ce schema, comment on sait ce qui est une treat etc
+
+162. [Screenshot: Threat Dragon Threats panel, "Select an element on the graph to add a threat"]
+     POurquoi il y a ecrit ca sur threat dragon alors ?
+
+163. Ok. Dans l'archive je dois export en pdf et svg en plus du json?
+
+164. Le rapport pdf contient quoi. Et c'est l'exporter de threat dragon?
+
+165. J'ai appele le dossier stride mais ca devrait plutot etre treat-modeling non ? Etant donne que le stride est juste une partie:
+     [Pasted: `ls` of audit/stride: dataflow.md, requirements.md, threat-model.json, threats.md]
+
+166. Tu penses que ce serait une bonne idee d'ajouter du versionning ? A chaque fois que le script est appele ca ajoute un commit au dossier de l'archive. Et est-ce que ce serait une bonne idee de generer le pdf et svg threat dragon a chaque fois que le script est call
+
+167. Et donc les gens devront un mot de passe pour ouvrir l'archive ?
+
+168. [Pasted: body of issue #55, encrypted audit archive and handover]
+
+169. [Attached: `dataflow.md`, `README.md`, `requirements.md`, `stride.md`, `threats.md`, the Level 0 and Level 1 SVG exports, `threat-model.json`, `threats.pdf`]
+     Tu en penses quoi ? J'ai l'impression que stride va trop dans des details comme un outil sast avait ete utilise. De ce que j'ai compris sur ce layer la on est pas cense avoir autant d'infos
+
+170. Donc tu ferais quoi comme prompt
+
+171. [Attached: the revised threat model files, same set]
+
+172. Donc ce document decrit tous les angles d'attaques potentiels. Sans preciser si ils sont regles ou non
+
+173. Ca c'est ou ? Also affects: nothing else
+
+174. Tu penses que c'est bon pour les 1, 2, 3 ?
+
+175. Tu penses quoi du script?
+     [Pasted: `tools/audit-pack.sh`]
+
+176. Et donc je vais devoir passer une passphrase quand je cree le dossier compresse et les gens devront utiliser cette passphrase poiur ouvrir l'archive ?
+
+177. Et comment je suis cense passer cette passphrase
+
+178. C'est ok sur un channel discord avec les membres du projet ?
+
+179. OK et donc comment je cree l'archive
+
+180. C'est quoi ca ? un pass ? b112a53
+
+181. Mais ca peut pas prendre le dernier commit automatiquement j'ai pas compris
+
+182. Et pourquoi le commit est cours comme ca ? b112a53
+
+183. Comment je genere une passphrase
+
+184. Et l'archive est creee ou apres
+
+185. Et comment je decrypte apres
+
+186. [Pasted: terminal output of `sudo apt install 7zip`, then `7zz x audit-2026-12-06-b112a53.7z` failing with "command not found: 7zz"]
+
+187. Ca signifie quoi stride dossier over the hwole system ? Blocked by:
+     docs: stride dossier over the whole system
+
+188. Can you build the dataflow threat dragon json diagram and add in audit/stride/ don't take in consideration the fact that it should be encrypted for now
+
+189. And is the versionning of the threat dragon diagram ok or not ?
+
+190. [Screenshot: the first Threat Dragon diagram, the whole system in one dense view]
+     It's dense and hardly readble. What is the convention for system data flow diagrams? Multiple diagram? How are those divided. Awnser but don't modify yet.
+
+191. Ok do the division into the three domains
+
+192. Please read the commen on #44 then add the asked issues using gh
+
+193. OK, now do the issue 138. DO not commit
+
+194. Can you simplify it, it's hardly readable and contain too much references
+
+195. Do issue #138 (threat model step 1: security requirements and assets).
+     Do not commit anything.
+
+     Follow the conventions of the MDN threat modeling guide and its example:
+     https://developer.mozilla.org/en-US/docs/Web/Security/Threat_modeling
+     https://developer.mozilla.org/en-US/docs/Web/Security/Threat_modeling/Example_threat_model
+
+     ID prefixes:
+     - A assets, E external dependencies, S stakeholders (MDN)
+     - SR security requirements, NG non goals, AS assumptions (ours: MDN has
+       none for these, and reserves T for threats and R for responses)
+     Do not use T, R, C or F here: they belong to later steps.
+
+     Scope: step 1 only. Assets, external dependencies, stakeholders,
+     security requirements, non goals and assumptions. No components, data
+     flows or trust boundaries: those are #139.
+
+     Keep it short and readable, but every requirement must be precise and
+     testable, with its source down to the section (e.g. protocol.md §
+     Transport). Must keep:
+     - the commit the analysis is based on
+     - the pinned registry fingerprint as an asset
+     - registry authentication (fresh single-use nonce), id always derived
+       from both keys and never read from the wire, AES-GCM and the signed
+       canonical layout, the debug-only software identity
+     - an "if false" column for trusted assumptions, including the build
+       toolchain and dependencies
+     - revocation and the three accepted key risks (lost device, rotated key,
+       retired identity) in the non goals
+     No PR references: cite code or specs, and issues only for planned work.
+
+196. I updated the requirements.md Read it then do issue #139
+
+197. OK, now do #140
+
+198. The issue asked for stride.md not threat.md
+
+199. I deleted the threats.md file accidentaly
+
+200. What is the json for
+
+201. Please rename stride folder to threat-model since stride is just a part of it. Rename it in the corresponding issues also but tell me what you will modify without doing it
+
+202. I don't want a threat-model.md it shouldn't be at the root of audit. Instead name it stride and put it in audit/threat-model
+
+203. ok apply those
+
+204. Also add a readme in threat-model that explains the purpose of each files, on what it is based etc
+
+205. Revise step 3 of the threat model (audit/threat-model/). Do not commit.
+     Keep every threat ID (T1–T52) stable: no renumbering, even if a threat
+     is merged or emptied.
+
+     1. One primary element per threat in threat-model.json.
+        Attach each threat to the single element where it will be mitigated
+        in step 4, and list the other affected elements in its description
+        ("Also affects: ..."). The Threat Dragon report must count each
+        threat once (52, not 165). Keep the "Affected elements" column and
+        the coverage table in stride.md unchanged: they still show every
+        element a threat touches.
+
+     2. Threat descriptions state the attack, not the state of the code.
+        Each description says who does what and with what impact. Remove
+        statements about whether a control exists or is implemented at the
+        commit (e.g. [three examples redacted: they quote findings of the
+        audit, which stay in the handover of #55]).
+        Do not lose them: move them to a "Notes for step 4" section at the
+        end of stride.md, one line per threat ID, so step 4 can use them
+        as evidence.
+
+     3. T49 and T50 (code in the process) become one threat each on the
+        App sandbox boundary, referencing AS8, instead of being attached to
+        ~20 elements. In the coverage table, cells that only held T49/T50
+        point to the boundary threat.
+
+     4. Rename the "Severity" column to "Impact" and say in the Method
+        section that it rates impact only; likelihood and the final risk
+        rating are step 4 (#141). Keep the same High/Medium/Low values.
+
+     Then re-export the Threat Dragon PDF report and check its summary
+     counts 52 threats. Update the README if anything it describes changed.
+     Show me a diff summary before finishing.
