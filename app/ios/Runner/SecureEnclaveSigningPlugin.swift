@@ -101,9 +101,9 @@ final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
 
       let generatedSigningKey = try createPrivateKey()
 
-      let generatedAgreementKey = SecureEnclave.P256.KeyAgreement.PrivateKey()
+      let generatedAgreementKey = try SecureEnclave.P256.KeyAgreement.PrivateKey()
       try storeValue(
-        generatedAgreementKey.rawRepresentation,
+        generatedAgreementKey.dataRepresentation,
         account: Self.agreementKeychainAccount
       )
 
