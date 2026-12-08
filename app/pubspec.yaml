@@ -37,7 +37,9 @@ flutter:
   assets:
     - assets/icons/server.svg
     - assets/icons/logo.png
+    - assets/.env
   fonts:
     - family:  MyFlutterApp
       fonts:
         - asset: fonts/FaceId.ttf
+    
