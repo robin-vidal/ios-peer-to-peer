@@ -162,4 +162,15 @@ void main() {
       throwsA(isA<ProtocolException>()),
     );
   });
+
+  test('a seed that is not valid base64 is a ProtocolException', () async {
+    expect(
+      () => Identity.fromJson(<String, dynamic>{
+        'version': '2',
+        'signingSeed': 'not base64!',
+        'agreementSeed': 'not base64!',
+      }),
+      throwsA(isA<ProtocolException>()),
+    );
+  });
 }

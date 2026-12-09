@@ -3,6 +3,19 @@
 Prompts as sent, in the language they were written in, chronological order.
 Method and rules are in [README.md](README.md).
 
+## #33, enclave identity behind the identity interface
+
+> je veux que l'identite logicielle ne soit choisie qu'a la compilation et jamais pendant l'execution
+> un reglage ou un repli au runtime permettrait a un attaquant de forcer des cles lisibles au lieu de la secure enclave
+> propose une constante qui combine kDebugMode et un define explicite pour qu'elle vaille toujours false en release
+> verifie qu'aucun chemin de createAppIdentity ne retombe sur des cles logicielles quand l'enclave est absente
+> je veux prouver que l'id est identique sur les deux chemins
+> construis la meme identite avec fromSeeds puis avec fromExternalSigner et un signataire de digest de test
+> compare l'id et les deux cles publiques et la carte de contact
+> verifie aussi qu'une signature du chemin externe se valide avec la cle publique du chemin logiciel
+> j veux faire en sorte de placer chaque nouveau test dans un nouveau fichier pour ne pas entrer en conflit avec mon autre branche qui modifie identity test
+> donne moi la verification complete a lancer avant le push avec le resultat attendu
+
 ## Fix #92, a blob belongs to the connection that published it
 > avec une nouvelle connexion, ça recree un blob ou pas ?
 
@@ -16,6 +29,29 @@ Method and rules are in [README.md](README.md).
 - main_test.go via net.Pipe, sans réseau : [refus avant AUTH, commande inconnue, ligne trop longue] ;
 - reutilise les helpers d'identity_test.go sans les modifier 
 - verifie l'erreur exacte, mets un delai sur chaque lecture
+
+## Fix #93, refuse a hostile address blob field instead of crashing
+
+> Je travaille sur le paquet Dart pur client/ (sans Flutter, Dart 3.14, lints recommended et strict-casts), et je dois traiter le ticket #93 que je te colle ci-dessous avec address_blob.dart, registry_client.dart, codec.dart et exceptions.dart ; RegistryException est une sealed class ; est-ce que tu peux lister chaque endroit ou une donnee venant d'un contact ou du serveur peut lever une erreur qui n'est pas une RegistryException, avec la ligne, la valeur qui declenche l'erreur et l'exception obtenue, y compris les cas que le ticket ne cite pas
+
+> Avant d'ecrire du code, explique-moi pourquoi ces erreurs sont atteignables malgre la verification de signature : qui controle ces champs, a quel moment la signature est verifiee, et pourquoi un contact malveillant ou compromis peut quand meme envoyer ces valeurs
+
+> Propose la correction en langage naturel pour chaque cas, sans code : ou placer le controle, quelle valeur limite utiliser et pourquoi, et quel message d'erreur, sans reveler de donnee sensible  precise ce qui ne change pas pour un client honnete
+
+> Pour chaque cas que tu as trouve transforme l'erreur en ProtocolException en controlant la valeur avant de l'utiliser : la borne de DateTime.fromMillisecondsSinceEpoch verifiee avant l'appel, l'hote decode en UTF-8 strict avec un refus explicite et le base64 du challenge et du blob decode par une seule fonction qui refuse proprement je ne veux pas de try/catch large qui avalerait d'autres erreurs, et le format des blobs comme les messages d'erreur existants doivent rester identiques rends-moi les fichiers complets termines par un retour a la ligne avec un resume des changements
+
+> J'ai besoin de tests qui fabriquent un blob correctement chiffre et signe par l'auteur attendu, mais avec une date hors des bornes de DateTime dans les deux sens, un hote en UTF-8 invalide, et un champ base64 malforme cote client ; chaque refus doit etre une ProtocolException, donc une RegistryException ; utilise expectLater pour les appels asynchrones et laisse les tests existants intacts  donne-moi les fichiers de test complets et un tableau test
+
+> Depuis client/, dart analyze --fatal-infos et dart test donnent la sortie ci-dessous ; explique la cause de chaque erreur et la correction minimale, en distinguant ce qui vient de mon code et ce qui vient de l'environnement ou du dossier depuis lequel j'ai lance la commande
+
+> mon analyse est que le vrai probleme est une regle appliquee a un seul endroit alors que trois fichiers decodent du base64 venant de l'exterieur
+> liste chaque decodage base64 de client/lib/src et dis-moi lequel n'est pas protege
+
+> je veux une seule fonction de decodage dans codec.dart a cote de hexDecode
+> elle gere base64 et base64url et echoue toujours en ProtocolException
+> remplace tous les decodages directs par cette fonction sans changer le format ni le comportement pour une entree valide
+> donne-moi une commande grep qui prouve qu'il ne reste aucun decodage direct
+> ajoute un test pour chaque appelant qui n'etait pas protege et un test pour le cas base64url
 
 ## Refactor #94, aes gcm takes an explicit nonce and associated data
 > Je te donne crypto.dart et address_blob.dart. Rends aesGcmSeal et aesGcmOpen dependants d'un nonce et de données associées obligatoires, avec un refus si le nonce ne fait pas 12 octets. Les appels de address_blob.dart passent les 12 zéros explicitement. Le format des blobs ne doit pas changer, aucune dépendance ajoutee, style du repo respecte. Rends chaque modif complete
@@ -42,6 +78,17 @@ Method and rules are in [README.md](README.md).
 > dis-moi si ce vecteur couvre vraiment le nonce et la derivation de cle et la signature et l'encodage des champs ou s'il me faut un vecteur par element
 > le zero nonce reste sur pour lesblobs prce que chaque cle derive d'une paire ephemere neuve
 > ce raisonnement ne tient pls pour une cle de session qui scelle beaucoup de trames
+
+## 124
+> dans client/lib/src/crypto.dart quand aesGcmOpen recoit un tag qui ne verifie pas quelle exception sort exactement et pourquoi est-ce un probleme pour un code qui attrape RegistryException avec un switch exhaustif sur la hierarchie scellee ? Et que se passe-t-il pour un ciphertext de 0 a 16 octets ?
+
+> dans _aesGcm de crypto.dart je veux traduire InvalidCipherTextException en une nouvelle DecryptionException qui etend RegistryException et refuser un ciphertext plus court que gcmTagLength avec une ProtocolException afin qu'aucune erreur de PointyCastle ne sorte du package. Ou placer le controle de longueur pour qu'il ne s'applique qu'au dechiffrement et quels sont les autres changements a faire dans exceptions.dart address_blob.dart et client/README.md ?
+
+> address_blob.dart je remplace on InvalidCipherTextException par on DecryptionException afin que le blob ne depende plus du type d'erreur de PointyCastle. Est-ce que je peux reduire l'import de package:pointycastle/export.dart a show ECPrivateKey et est-ce que le comportement de AddressBlob.open reste le meme pour un blob altere ou destine a quelqu'un d'autre ?
+
+> dans client/test/crypto_test.dart je remplace les attentes InvalidCipherTextException par DecryptionException afin de tester le contrat et non la librairie. Quels tests ajouter pour couvrir chaque longueur de 0 a 15 octets un tag de 16 octets qui ne verifie pas et un test qui prouve que tout echec d'ouverture est une RegistryException ?
+
+> comme ca ?
 
 ## Fix #107, cap the connections one source address may hold
 

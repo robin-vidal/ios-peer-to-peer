@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:pointycastle/export.dart';
+import 'package:pointycastle/export.dart' show ECPrivateKey;
 
 import 'codec.dart';
 import 'contact_card.dart';
@@ -11,6 +11,8 @@ import 'identity.dart';
 import 'peer_address.dart';
 
 const String addressDomain = 'ios-registry-addr-v1';
+
+const int _maxMillisecondsSinceEpoch = 8640000000000000;
 
 class AddressBlob {
   static Future<Uint8List> seal({
@@ -79,7 +81,7 @@ class AddressBlob {
         associatedData: Uint8List(0),
         ciphertext: sealed,
       );
-    } on InvalidCipherTextException {
+    } on DecryptionException {
       throw const BlobAuthenticityException(
         'address blob is not sealed for this identity',
       );
@@ -138,10 +140,22 @@ class AddressBlob {
       throw const BlobAuthenticityException('wrong domain prefix');
     }
 
-    final host = utf8.decode(reader.field());
+    final String host;
+    try {
+      host = utf8.decode(reader.field());
+    } on FormatException {
+      throw const ProtocolException('address host is not valid UTF-8');
+    }
+
     final port = readUint16(reader.field());
+
+    final milliseconds = readInt64(reader.field());
+    if (milliseconds < -_maxMillisecondsSinceEpoch ||
+        milliseconds > _maxMillisecondsSinceEpoch) {
+      throw const ProtocolException('address timestamp is out of range');
+    }
     final publishedAt = DateTime.fromMillisecondsSinceEpoch(
-      readInt64(reader.field()),
+      milliseconds,
       isUtc: true,
     );
     reader.expectEnd();

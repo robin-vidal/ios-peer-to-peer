@@ -15,6 +15,10 @@ class ProtocolException extends RegistryException {
   const ProtocolException(super.message);
 }
 
+class DecryptionException extends RegistryException {
+  const DecryptionException(super.message);
+}
+
 class BlobAuthenticityException extends RegistryException {
   const BlobAuthenticityException(super.message);
 }

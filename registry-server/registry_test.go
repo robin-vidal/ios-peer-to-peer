@@ -97,6 +97,104 @@ func TestOldConnectionClosingKeepsTheNewConnectionsBlob(t *testing.T) {
 	}
 }
 
+func TestNewConnectionClosingKeepsTheOldConnectionsBlob(t *testing.T) {
+	reg := NewRegistry()
+	owner, contact := testID(1), testID(2)
+
+	if err := reg.Publish(owner, 1, contact, "wifi-address"); err != nil {
+		t.Fatalf("publish on connection 1: %v", err)
+	}
+	if err := reg.Publish(owner, 2, contact, "cellular-address"); err != nil {
+		t.Fatalf("publish on connection 2: %v", err)
+	}
+
+	reg.RemoveConn(owner, 2)
+
+	got, ok := reg.Fetch(owner, contact)
+	if !ok || got != "wifi-address" {
+		t.Fatalf("after connection 2 closed, fetch returned %q, %v, want %q, true", got, ok, "wifi-address")
+	}
+}
+
+func TestFetchReturnsTheNewestPublish(t *testing.T) {
+	reg := NewRegistry()
+	owner, contact := testID(1), testID(2)
+
+	steps := []struct {
+		conn uint64
+		blob string
+	}{
+		{1, "wifi-address"},
+		{2, "cellular-address"},
+		{1, "wifi-address-again"},
+	}
+	for _, s := range steps {
+		if err := reg.Publish(owner, s.conn, contact, s.blob); err != nil {
+			t.Fatalf("publish %q on connection %d: %v", s.blob, s.conn, err)
+		}
+		if got, _ := reg.Fetch(owner, contact); got != s.blob {
+			t.Fatalf("after publishing %q on connection %d, fetch returned %q", s.blob, s.conn, got)
+		}
+	}
+
+	reg.RemoveConn(owner, 1)
+
+	if got, _ := reg.Fetch(owner, contact); got != "cellular-address" {
+		t.Fatalf("after connection 1 closed, fetch returned %q, want %q", got, "cellular-address")
+	}
+}
+
+func TestRepublishOnOneConnectionKeepsOneEntry(t *testing.T) {
+	reg := NewRegistry()
+	owner, contact := testID(1), testID(2)
+
+	for i := 0; i < 10; i++ {
+		if err := reg.Publish(owner, 1, contact, fmt.Sprintf("blob-%d", i)); err != nil {
+			t.Fatalf("publish %d: %v", i, err)
+		}
+	}
+
+	if n := len(reg.blobs[owner][contact]); n != 1 {
+		t.Fatalf("one connection republishing holds %d entries, want 1", n)
+	}
+}
+
+func TestFetchFallsBackPastEveryClosedConnection(t *testing.T) {
+	reg := NewRegistry()
+	owner, contact := testID(1), testID(2)
+
+	for conn := uint64(1); conn <= 6; conn++ {
+		if err := reg.Publish(owner, conn, contact, fmt.Sprintf("blob-%d", conn)); err != nil {
+			t.Fatalf("publish on connection %d: %v", conn, err)
+		}
+	}
+	for conn := uint64(6); conn >= 2; conn-- {
+		reg.RemoveConn(owner, conn)
+	}
+
+	if got, ok := reg.Fetch(owner, contact); !ok || got != "blob-1" {
+		t.Fatalf("with only connection 1 open, fetch returned %q, %v, want %q, true", got, ok, "blob-1")
+	}
+}
+
+func TestRemoveConnLeavesNoEmptyRecipient(t *testing.T) {
+	reg := NewRegistry()
+	owner, first, second := testID(1), testID(2), testID(3)
+
+	if err := reg.Publish(owner, 1, first, "blob"); err != nil {
+		t.Fatalf("publish: %v", err)
+	}
+	if err := reg.Publish(owner, 2, second, "blob"); err != nil {
+		t.Fatalf("publish: %v", err)
+	}
+
+	reg.RemoveConn(owner, 1)
+
+	if _, ok := reg.blobs[owner][first]; ok {
+		t.Fatal("a recipient with no blob left is still in the registry")
+	}
+}
+
 func TestRemoveConnLeavesNoEmptyOwner(t *testing.T) {
 	reg := NewRegistry()
 	owner := testID(1)
@@ -126,7 +224,7 @@ func TestRecipientCapIsPerOwnerAcrossConnections(t *testing.T) {
 	reg := NewRegistry()
 	owner := testID(1)
 
-	for i := 0; i < maxBlobsPerOwner; i++ {
+	for i := 0; i < maxRecipientsPerOwner; i++ {
 		conn := uint64(1 + i%2)
 		if err := reg.Publish(owner, conn, testID(100+i), "blob"); err != nil {
 			t.Fatalf("publish %d: %v", i, err)
