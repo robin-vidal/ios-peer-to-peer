@@ -1,4 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:p2pchat/theme/ios27/ios27_colors.dart';
+import 'package:p2pchat/theme/ios27/ios27_typography.dart';
+
+const Color _fill = Color(0xFF0071E3);
 
 class PrimaryButton extends StatelessWidget {
   const PrimaryButton({this.onPressed, this.child, super.key});
@@ -11,9 +15,12 @@ class PrimaryButton extends StatelessWidget {
     return ElevatedButton(
       onPressed: onPressed,
       style: ElevatedButton.styleFrom(
-        minimumSize: Size.fromHeight(40),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        backgroundColor: Colors.blue,
+        minimumSize: const Size.fromHeight(50),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        backgroundColor: _fill,
+        foregroundColor: IOS27Colors.grayWhite,
+        textStyle: IOS27Typography.bodyEmphasized,
+        elevation: 0,
       ),
       child: child,
     );
