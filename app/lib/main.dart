@@ -10,7 +10,7 @@ import 'app_identity.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-  runApp(const SplashScreen());
+  runApp(const MyApp());
 }
 
 class MyApp extends StatelessWidget {
@@ -26,14 +26,25 @@ class MyApp extends StatelessWidget {
       theme: IOS27Theme.light(),
       darkTheme: IOS27Theme.dark(),
       themeMode: ThemeMode.dark,
-      home: BottomNavBar(
-        homeWidget: MyHomePage(
-          title: 'Home Page',
-          identityLoader: identityLoader,
-        ),
-        codeWidget: MyCard(188),
-        settingsWidget: Text('Settings'),
+      home: SplashScreen(identityLoader: identityLoader),
+    );
+  }
+}
+
+class Home extends StatelessWidget {
+  const Home({super.key, this.identityLoader});
+
+  final Future<String> Function()? identityLoader;
+
+  @override
+  Widget build(BuildContext context) {
+    return BottomNavBar(
+      homeWidget: MyHomePage(
+        title: 'Home Page',
+        identityLoader: identityLoader,
       ),
+      codeWidget: MyCard(188),
+      settingsWidget: Text('Settings'),
     );
   }
 }
