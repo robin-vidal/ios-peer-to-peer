@@ -30,8 +30,8 @@ class PeerCertificate {
       _sequence([_oid(_oidEcdsaWithSha256)]),
       name,
       _sequence([
-        _utcTime(time.subtract(const Duration(days: 1))),
-        _utcTime(time.add(const Duration(days: 365))),
+        _asn1Time(time.subtract(const Duration(days: 1))),
+        _asn1Time(time.add(const Duration(days: 365))),
       ]),
       name,
       _sequence([
@@ -164,11 +164,15 @@ Uint8List _bitString(List<int> bytes) => _tlv(0x03, [0, ...bytes]);
 
 Uint8List _utf8String(String text) => _tlv(0x0c, utf8.encode(text));
 
-Uint8List _utcTime(DateTime time) {
+// RFC 5280 asks for UTCTime through 2049 and GeneralizedTime from 2050 on.
+Uint8List _asn1Time(DateTime time) {
   String two(int value) => value.toString().padLeft(2, '0');
-  final text = '${two(time.year % 100)}${two(time.month)}${two(time.day)}'
+  final rest = '${two(time.month)}${two(time.day)}'
       '${two(time.hour)}${two(time.minute)}${two(time.second)}Z';
-  return _tlv(0x17, ascii.encode(text));
+  if (time.year < 2050) {
+    return _tlv(0x17, ascii.encode('${two(time.year % 100)}$rest'));
+  }
+  return _tlv(0x18, ascii.encode('${time.year}$rest'));
 }
 
 Uint8List _oid(List<int> arcs) {
