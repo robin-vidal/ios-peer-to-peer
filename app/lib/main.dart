@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:p2pchat/pages/my_card/my_card.dart';
 import 'package:p2pchat/theme/ios27/ios27_theme.dart';
 import 'package:p2pchat/widgets/bottom_nav_bar.dart';
+import 'package:registry_client/registry_client.dart';
 import 'package:p2pchat/pages/splash_screen.dart';
 
 import 'app_identity.dart';
@@ -81,11 +82,14 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   Future<String> _loadAppIdentity() async {
-    final identity = await createAppIdentity(
-      onKeyChanged: () {
+    Identity? identity = await getAppIdentity();
+    if (identity == null) {
+      identity = await createAppIdentity();
+      setState(() {
         _keyChanged = true;
-      },
-    );
+      });
+    }
+
     return identity.id;
   }
 
