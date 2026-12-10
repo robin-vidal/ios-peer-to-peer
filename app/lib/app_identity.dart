@@ -29,8 +29,9 @@ Future<Identity?> getAppIdentity({
       agreementSeed: keyPair.agreementSeed,
       signDigest: secureSigning.signDigest,
     );
-  } on SecureEnclaveSigningException {
-    return null;
+  } on SecureEnclaveSigningException catch (error) {
+    if (error.code == 'key-not-found') return null;
+    rethrow;
   }
 }
 

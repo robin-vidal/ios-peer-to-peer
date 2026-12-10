@@ -57,17 +57,24 @@ final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
     }
 
     do {
-      guard let signingStored = try loadValue(account: Self.signingKeychainAccount) else {
-        throw SigningPluginError.keyNotFound
+      let signingStored = try loadValue(account: Self.signingKeychainAccount)
+      let agreementStored = try loadValue(account: Self.agreementKeychainAccount)
+      if signingStored == nil && agreementStored == nil {
+        result(FlutterError(
+          code: "key-not-found",
+          message: "No identity exists on this device.",
+          details: nil
+        ))
+        return
+      }
+      guard let signingStored, let agreementStored else {
+        throw SigningPluginError.incompleteIdentity
       }
       let signingLoaded = try SecureEnclave.P256.Signing.PrivateKey(
           dataRepresentation: signingStored,
           authenticationContext: Self.context,
         )
 
-      guard let agreementStored = try loadValue(account: Self.agreementKeychainAccount) else {
-        throw SigningPluginError.keyNotFound
-      }
       let agreementLoaded = try P256.KeyAgreement.PrivateKey(
           rawRepresentation: agreementStored
         )
@@ -277,7 +284,7 @@ final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
 
 private enum SigningPluginError: Error {
   case keychainStatus(OSStatus)
-  case keyNotFound
+  case incompleteIdentity
   case invalidSignatureLength(Int)
   case invalidDigestLength(Int)
   case accessControlCreation(CFError?)

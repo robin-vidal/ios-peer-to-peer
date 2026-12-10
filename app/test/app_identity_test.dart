@@ -85,4 +85,41 @@ void main() {
       expect(keyCreationCalled, isFalse);
     },
   );
+
+  test('a missing identity is reported as absent', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'isAvailable') return true;
+          throw PlatformException(code: 'key-not-found');
+        });
+
+    final identity = await getAppIdentity(
+      signing: SecureEnclaveSigning(),
+      softwareIdentity: false,
+    );
+
+    expect(identity, isNull);
+  });
+
+  test('other load failures surface and never create an identity', () async {
+    final calls = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          calls.add(call.method);
+          if (call.method == 'isAvailable') return true;
+          throw PlatformException(code: 'key-load-failed');
+        });
+
+    await expectLater(
+      getAppIdentity(signing: SecureEnclaveSigning(), softwareIdentity: false),
+      throwsA(
+        isA<SecureEnclaveSigningException>().having(
+          (error) => error.code,
+          'code',
+          'key-load-failed',
+        ),
+      ),
+    );
+    expect(calls, isNot(contains('createIdentity')));
+  });
 }

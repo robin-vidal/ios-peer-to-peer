@@ -127,6 +127,17 @@ internal class AndroidHardwareIdentity(
 
     private fun getIdentity(): Map<String, Any> {
         try {
+            val hasSigningKey = keyStore().containsAlias(SIGNING_ALIAS)
+            val hasAgreementKey = preferences.contains(AGREEMENT_PRIVATE)
+            if (!hasSigningKey && !hasAgreementKey) {
+                throw IdentityException("key-not-found", "No identity exists on this device.")
+            }
+            if (!hasSigningKey || !hasAgreementKey) {
+                throw IdentityException(
+                    "key-load-failed",
+                    "The stored identity is incomplete.",
+                )
+            }
             val agreementPair = loadAgreementKey()
             val signingPair = loadSigningKey()
 
