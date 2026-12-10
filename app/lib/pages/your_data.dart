@@ -7,7 +7,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const consentSharedKey = "HAVE_CONSENT";
 
-const Color _accent = Color(0xFF409CFF);
 const Color _secondaryLabel = Color(0xFF98989F);
 const Color _keptFill = Color(0xFF248A3D);
 const Color _sentFill = Color(0xFF0071E3);
@@ -22,24 +21,6 @@ class YourData extends StatelessWidget {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(consentSharedKey, true);
     onConsentGiven();
-  }
-
-  Widget _buildBack(BuildContext context) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => Navigator.maybePop(context),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.arrow_back_ios_new, size: 17, color: _accent),
-            const SizedBox(width: 6),
-            Text('Back', style: IOS27Typography.body.copyWith(color: _accent)),
-          ],
-        ),
-      ),
-    );
   }
 
   Widget _buildInfoItem(
@@ -117,7 +98,7 @@ class YourData extends StatelessWidget {
             ),
             _keptFill,
             'Kept on This iPhone',
-            'Your keys, your contacts and every message, encrypted at rest.',
+            'Your keys, your contacts and every message.',
           ),
           _buildSeparator(),
           _buildInfoItem(
@@ -132,7 +113,8 @@ class YourData extends StatelessWidget {
             ),
             _sentFill,
             'Sent to the Registry',
-            'Your public ID, and an address sealed for each contact. Nothing else.',
+            'Your public ID and keys, and an address sealed for each contact. '
+                'The registry sees your IP while connected and never stores it.',
           ),
           _buildSeparator(),
           _buildInfoItem(
@@ -158,12 +140,7 @@ class YourData extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SizedBox(height: 22.5),
-            Padding(
-              padding: const EdgeInsets.only(left: 11.7),
-              child: _buildBack(context),
-            ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 36),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text(
