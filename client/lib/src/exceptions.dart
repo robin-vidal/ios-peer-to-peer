@@ -15,6 +15,10 @@ class ProtocolException extends RegistryException {
   const ProtocolException(super.message);
 }
 
+class OutboxFullException extends RegistryException {
+  const OutboxFullException(super.message);
+}
+
 class DecryptionException extends RegistryException {
   const DecryptionException(super.message);
 }

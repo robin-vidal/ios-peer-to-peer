@@ -98,6 +98,25 @@ A sender retries on reconnect until acked. Both peers must be online at the same
 
 An ack states delivery to the device, not that anybody read it.
 
+## Outbox
+
+There is no offline delivery, so the outbox on the sender's device is the whole offline story. A message is queued there when it is composed and leaves the queue only when its ack arrives.
+
+The registry never announces presence: it has no server initiated message, see [protocol.md](protocol.md). The only way to learn that a contact is reachable is to send `FETCH` and get a `BLOB` back instead of `NOTFOUND`, so the flush is triggered by polling, with these values:
+
+| Setting | Value |
+|---|---|
+| First check after a miss | 15 seconds |
+| Backoff while the contact stays unreachable | doubles each miss, capped at 2 minutes |
+| Resend of a message sent but not acked | after 30 seconds, on the next poll that finds the contact |
+| Queue cap | 256 messages, a new one is refused past it |
+
+The interval is a battery decision as much as a latency one. Polling stops while the queue is empty and while the app is in the background, so an idle app does not hold the registry connection open, and it restarts when a message is queued or the app returns to the foreground. A contact that connects first resets its backoff and is flushed at once.
+
+The queue is stored on disk and survives a restart. A message caught in the middle of a send is queued again on the next launch. Flushing is idempotent: a message keeps its `msg_id` across every attempt, the receiver drops a `msg_id` it already knows, and an acked message is never sent again.
+
+Each message has a visible state: queued, sending, sent and waiting for its ack, or delivered.
+
 ## Ordering and gaps
 
 A receiver accepts a message when `seq` is exactly the value it expects from that author, then increments.
