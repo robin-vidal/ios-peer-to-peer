@@ -15,21 +15,21 @@ class KeyPair {
     if (publicSigningKey.length != 65) {
       throw const SecureEnclaveSigningException(
         'invalid-public-key',
-        'The public key must ne of size 65.',
+        'The public key must be of size 65.',
       );
     }
 
     if (publicSigningKey.first != 0x04) {
       throw const SecureEnclaveSigningException(
         'invalid-public-key',
-        'The pulic key must start by 0x04.',
+        'The public key must start by 0x04.',
       );
     }
 
     if (agreementSeed.length != 32) {
       throw const SecureEnclaveSigningException(
         'invalid-agreement-key',
-        'The agrrement seed must be of size 32.',
+        'The agreement seed must be of size 32.',
       );
     }
   }
@@ -45,9 +45,6 @@ class SecureEnclaveSigning {
           const MethodChannel('fr.epita.p2pchat/secure_enclave_signing');
 
   final MethodChannel _channel;
-  bool keyChanged = false;
-
-  static bool isAuth = false;
 
   Future<bool> get isAvailable async {
     final value = await _invoke('isAvailable');

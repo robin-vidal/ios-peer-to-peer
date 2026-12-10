@@ -9,12 +9,7 @@ void main() {
     const channelName = 'fr.epita.p2pchat/secure_enclave_signing';
     const messengerChannel = MethodChannel(channelName);
 
-    setUp(() {
-      SecureEnclaveSigning.isAuth = true;
-    });
-
     tearDown(() {
-      SecureEnclaveSigning.isAuth = false;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(messengerChannel, null);
     });
