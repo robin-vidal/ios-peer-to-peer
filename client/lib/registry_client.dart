@@ -11,7 +11,20 @@ export 'src/frame.dart'
         frameHeaderLength,
         maxFramePayload;
 export 'src/identity.dart' show Identity, IdentityDigestSigner;
+export 'src/local_address.dart' show localPeerAddress, pickLocalAddress;
 export 'src/peer_address.dart' show PeerAddress, SignedPeerAddress;
+export 'src/peer_dialer.dart' show AddressLookup, PeerDialer, ReconnectPolicy;
+export 'src/peer_listener.dart' show PeerListener, maxPendingHandshakes;
+export 'src/peer_session.dart'
+    show
+        DialerHandshake,
+        ListenerHandshake,
+        PeerRole,
+        PeerSession,
+        SessionTable,
+        handshakeTimeout,
+        keepaliveInterval,
+        peerSilenceTimeout;
 export 'src/peer_tls.dart'
     show FrameConnection, PeerCertificate, dialPeer, listenForPeers;
 export 'src/registry_client.dart' show RegistryClient, authDomain;
