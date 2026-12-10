@@ -68,14 +68,13 @@ final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
       guard let agreementStored = try loadValue(account: Self.agreementKeychainAccount) else {
         throw SigningPluginError.keyNotFound
       }
-      let agreementLoaded = try SecureEnclave.P256.KeyAgreement.PrivateKey(
-          dataRepresentation: agreementStored,
-          authenticationContext: Self.context,
+      let agreementLoaded = try P256.KeyAgreement.PrivateKey(
+          rawRepresentation: agreementStored
         )
 
       result([
         "signingPublicKey": FlutterStandardTypedData(bytes: signingLoaded.publicKey.x963Representation),
-        "agreementSeed": FlutterStandardTypedData(bytes: agreementLoaded.dataRepresentation),
+        "agreementSeed": FlutterStandardTypedData(bytes: agreementLoaded.rawRepresentation),
       ])
     } catch {
       result(FlutterError(
@@ -97,13 +96,11 @@ final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
     }
 
     do {
-      var accessControlError: Unmanaged<CFError>?
-
       let generatedSigningKey = try createPrivateKey()
 
-      let generatedAgreementKey = try SecureEnclave.P256.KeyAgreement.PrivateKey()
+      let generatedAgreementKey = P256.KeyAgreement.PrivateKey()
       try storeValue(
-        generatedAgreementKey.dataRepresentation,
+        generatedAgreementKey.rawRepresentation,
         account: Self.agreementKeychainAccount
       )
 
@@ -113,7 +110,7 @@ final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
 
       result([
         "signingPublicKey": FlutterStandardTypedData(bytes: generatedSigningKey.publicKey.x963Representation),
-        "agreementSeed": FlutterStandardTypedData(bytes: generatedAgreementKey.dataRepresentation),
+        "agreementSeed": FlutterStandardTypedData(bytes: generatedAgreementKey.rawRepresentation),
       ])
     } catch {
       result(FlutterError(
@@ -207,6 +204,7 @@ final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
       details: [
         "signingStatus": signingStatus,
         "agreementStatus": agreementStatus,
+        "baselineStatus": baselineStatus,
       ]
     ))
   }
