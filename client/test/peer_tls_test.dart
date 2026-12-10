@@ -14,7 +14,11 @@ void main() {
     addTearDown(server.close);
 
     final accepted = Completer<FrameConnection>();
-    server.listen((socket) => accepted.complete(FrameConnection(socket)));
+    server.listen((socket) {
+      if (!accepted.isCompleted) {
+        accepted.complete(FrameConnection(socket));
+      }
+    });
 
     final socket = await dialPeer(
       host: InternetAddress.loopbackIPv4,
@@ -54,7 +58,11 @@ void main() {
     addTearDown(server.close);
 
     final accepted = Completer<FrameConnection>();
-    server.listen((socket) => accepted.complete(FrameConnection(socket)));
+    server.listen((socket) {
+      if (!accepted.isCompleted) {
+        accepted.complete(FrameConnection(socket));
+      }
+    });
 
     final dialer = FrameConnection(
       await dialPeer(host: InternetAddress.loopbackIPv4, port: server.port),
@@ -67,5 +75,35 @@ void main() {
 
     expect((await listener.next())!.type, FrameType.keepalive);
     expect(await listener.next(), isNull);
+  });
+
+  test('a refused frame closes the connection', () async {
+    final server = await listenForPeers(
+      address: InternetAddress.loopbackIPv4,
+      port: 0,
+    );
+    addTearDown(server.close);
+
+    final accepted = Completer<FrameConnection>();
+    server.listen((socket) {
+      if (!accepted.isCompleted) {
+        accepted.complete(FrameConnection(socket));
+      }
+    });
+
+    final socket = await dialPeer(
+      host: InternetAddress.loopbackIPv4,
+      port: server.port,
+    );
+    final dialer = FrameConnection(socket);
+    addTearDown(dialer.close);
+    final listener = await accepted.future;
+
+    socket.add([frameVersion + 1, 0x02, 0, 0, 0, 0, 0, 92]);
+    socket.add(List<int>.filled(92, 0));
+    await socket.flush();
+
+    await expectLater(listener.next(), throwsA(isA<ProtocolException>()));
+    expect(await dialer.next(), isNull);
   });
 }

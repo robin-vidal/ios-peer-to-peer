@@ -9,6 +9,7 @@ export 'src/frame.dart'
         FrameType,
         encodeFrame,
         frameHeaderLength,
+        frameVersion,
         maxFramePayload;
 export 'src/identity.dart' show Identity, IdentityDigestSigner;
 export 'src/local_address.dart' show localPeerAddress, pickLocalAddress;

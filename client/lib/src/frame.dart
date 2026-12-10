@@ -34,12 +34,15 @@ enum FrameType {
 }
 
 class Frame {
-  Frame(this.type, this.payload);
+  Frame(this.type, this.payload, {Uint8List? header})
+      : header = header ?? frameHeader(type, payload.length);
 
   final FrameType type;
   final Uint8List payload;
 
-  Uint8List get header => frameHeader(type, payload.length);
+  // The bytes as they were read, since they are the additional authenticated
+  // data of the seal in session.md.
+  final Uint8List header;
 }
 
 Uint8List frameHeader(FrameType type, int length) {
@@ -99,7 +102,7 @@ class FrameReader {
     if (payload.length < length) {
       throw const ProtocolException('the stream ended inside a frame payload');
     }
-    return Frame(type, payload);
+    return Frame(type, payload, header: header);
   }
 
   Future<void> cancel() => _reader.cancel();
