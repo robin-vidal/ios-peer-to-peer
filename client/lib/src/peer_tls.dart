@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'crypto.dart';
+import 'exceptions.dart';
 import 'frame.dart';
 
 class PeerCertificate {
@@ -106,10 +107,18 @@ class FrameConnection {
     await _socket.flush();
   }
 
-  Future<Frame?> next() => _reader.next();
+  Future<Frame?> next() async {
+    try {
+      return await _reader.next();
+    } on ProtocolException {
+      await close();
+      rethrow;
+    }
+  }
 
   Future<void> close() async {
     await _reader.cancel();
+    await _socket.close();
     _socket.destroy();
   }
 }
