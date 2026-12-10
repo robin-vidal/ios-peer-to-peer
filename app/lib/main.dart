@@ -3,13 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:p2pchat/pages/my_card/my_card.dart';
 import 'package:p2pchat/theme/ios27/ios27_theme.dart';
 import 'package:p2pchat/widgets/bottom_nav_bar.dart';
+import 'package:p2pchat/pages/splash_screen.dart';
 
 import 'app_identity.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-  runApp(MyApp());
+  runApp(const MyApp());
 }
 
 class MyApp extends StatelessWidget {
@@ -25,14 +26,25 @@ class MyApp extends StatelessWidget {
       theme: IOS27Theme.light(),
       darkTheme: IOS27Theme.dark(),
       themeMode: ThemeMode.dark,
-      home: BottomNavBar(
-        homeWidget: MyHomePage(
-          title: 'Home Page',
-          identityLoader: identityLoader,
-        ),
-        codeWidget: MyCard(188),
-        settingsWidget: Text('Settings'),
+      home: SplashScreen(identityLoader: identityLoader),
+    );
+  }
+}
+
+class Home extends StatelessWidget {
+  const Home({super.key, this.identityLoader});
+
+  final Future<String> Function()? identityLoader;
+
+  @override
+  Widget build(BuildContext context) {
+    return BottomNavBar(
+      homeWidget: MyHomePage(
+        title: 'Home Page',
+        identityLoader: identityLoader,
       ),
+      codeWidget: MyCard(188),
+      settingsWidget: Text('Settings'),
     );
   }
 }
