@@ -90,3 +90,20 @@ Method and rules are in [README.md](README.md).
 
 > comme ca ?
 
+## Feat #36 peer frame codec and pinned tls sessions
+
+> dans client/lib/src je cree frame.dart avec l en tete de 8 octets de docs/frames.md version type reserved length afin de lire et ecrire les trames handshake message ack et keepalive
+> comment je verifie la longueur contre le min et le max du type avant de lire le payload afin qu un pair ne puisse pas me faire allouer 4 Go
+> quels refus je dois faire pour la version les octets reserved le type 0 et les types reserves 5 6 7
+> dans peer_tls.dart je genere un certificat auto signe sous une cle logicielle afin de chiffrer la connexion entre pairs sans epingler le certificat comme le demande docs/session.md
+> quels tests je dois ecrire pour une trame tronquee une longueur trop grande et un echange tls entre deux pairs
+
+## Feat #37 peer listener dialer and reconnect
+
+> dans client/lib/src je cree peer_session.dart avec une table de sessions afin qu un contact n ait qu une seule session ouverte comme le demande docs/session.md
+> comment j ajoute le keepalive de docs/frames.md une trame apres 20 secondes sans envoi et la fermeture apres 60 secondes sans rien recevoir
+> dans peer_listener.dart comment je reserve le contact pendant le handshake et je refuse sans repondre une deuxieme session pour le meme contact
+> dans peer_dialer.dart je me connecte a l adresse de fetchAddress avec un backoff exponentiel borne afin de tolerer les 60 secondes avant que l ancienne session soit fermee
+> comment je fais pour qu un refus soit traite comme un retry et pas comme une erreur
+> dans local_address.dart comment je choisis l adresse de l interface locale a publier avec le port d ecoute et dans docs/protocol.md j ecris que ca marche seulement sur un reseau local partage
+> quels tests je dois ecrire pour le refus de la deuxieme session le keepalive le backoff et le choix de l adresse
