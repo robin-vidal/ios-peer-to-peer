@@ -55,7 +55,7 @@ class Identity {
       agreementKey: agreementKey,
       signingPublicKey: signingBytes,
       agreementPublicKey: agreementPublicKey,
-      id: await deriveId(
+      id: deriveId(
         signingPublicKey: signingBytes,
         agreementPublicKey: agreementPublicKey,
       ),
@@ -89,17 +89,17 @@ class Identity {
       agreementKey: agreement,
       signingPublicKey: signingPublicKey,
       agreementPublicKey: agreementPublicKey,
-      id: await deriveId(
+      id: deriveId(
         signingPublicKey: signingPublicKey,
         agreementPublicKey: agreementPublicKey,
       ),
     );
   }
 
-  static Future<String> deriveId({
+  static String deriveId({
     required List<int> signingPublicKey,
     required List<int> agreementPublicKey,
-  }) async {
+  }) {
     return hexEncode(sha256Of(<int>[
       ...signingPublicKey,
       ...agreementPublicKey,

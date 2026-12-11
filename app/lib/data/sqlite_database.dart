@@ -6,9 +6,14 @@ const dbVersion = 1;
 
 class SqliteDatabase {
   void _onCreate(Database db, int version) async {
-    await db.execute(
-      'CREATE TABLE Contact (id INTEGER PRIMARY KEY AUTOINCREMENT, name STRING, fingerprint STRING NOT NULL)',
-    );
+    await db.execute('''CREATE TABLE Contact (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, 
+      name STRING, 
+      encodedCard STRING NOT NULL UNIQUE,
+      blocked INTEGER NOT NULL,
+      lastUpdatedAt INTEGER NOT NULL,
+      createdAt INTEGER NOT NULL
+)''');
   }
 
   void _onUpgrade(Database db, int oldVersion, int newVersion) {}

@@ -5,6 +5,7 @@ import 'package:p2pchat/data/model/contact.dart';
 import 'package:p2pchat/pages/scan/scan_view_model.dart';
 import 'package:p2pchat/theme/ios27/ios27_colors.dart';
 import 'package:p2pchat/theme/ios27/ios27_typography.dart';
+import 'package:p2pchat/widgets/avatar.dart';
 import 'package:p2pchat/widgets/fingerprint_box.dart';
 import 'package:registry_client/registry_client.dart';
 
@@ -57,7 +58,7 @@ class _ScanState extends State<Scan> {
       ),
       builder: (sheetContext) => _NewContactSheet(
         scanViewModel: scanViewModel,
-        card: ContactCard.fromDB(scanViewModel.scannedFingerprint!),
+        card: ContactCard.decode(scanViewModel.scannedFingerprint!),
         onAdd: () => _addContact(sheetContext),
       ),
     ).whenComplete(() {
@@ -80,11 +81,10 @@ class _ScanState extends State<Scan> {
         fontSize: 16.0,
       );
     } else {
-      final newContact = Contact(
+      await Contact.insert(
+        ContactCard.decode(scanViewModel.scannedFingerprint!),
         scanViewModel.nameText,
-        scanViewModel.scannedFingerprint!,
       );
-      await newContact.insert();
 
       Fluttertoast.showToast(
         msg: 'Contact ${scanViewModel.nameText} added.',
@@ -378,26 +378,6 @@ class _NewContactSheet extends StatelessWidget {
     );
   }
 
-  Widget _buildAvatar(String name) {
-    return Center(
-      child: Container(
-        width: 64,
-        height: 64,
-        alignment: Alignment.center,
-        decoration: const BoxDecoration(
-          color: IOS27Colors.gray,
-          shape: BoxShape.circle,
-        ),
-        child: Text(
-          name.isEmpty ? '' : name.substring(0, 1).toUpperCase(),
-          style: IOS27Typography.title1Emphasized.copyWith(
-            color: IOS27Colors.grayWhite,
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildNameRow() {
     return Container(
       height: 46,
@@ -456,7 +436,7 @@ class _NewContactSheet extends StatelessWidget {
                 child: _buildHeader(context),
               ),
               const SizedBox(height: 12),
-              _buildAvatar(scanViewModel.nameText),
+              Avatar(name: scanViewModel.nameText, size: 64, isOnline: false),
               const SizedBox(height: 9),
               Text(
                 'New card, never seen before',
