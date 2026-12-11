@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:p2pchat/app_identity.dart';
 import 'package:p2pchat/custom_icons.dart';
-import 'package:p2pchat/main.dart';
+import 'package:p2pchat/pages/splash_screen.dart';
 import 'package:p2pchat/theme/ios27/ios27_colors.dart';
 import 'package:p2pchat/theme/ios27/ios27_typography.dart';
 
@@ -38,9 +38,10 @@ class _KeyCreationState extends State<KeyCreation> {
 
   void _onBottomButtonClick() {
     if (_keyCreated) {
-      Navigator.of(
-        context,
-      ).pushReplacement(MaterialPageRoute(builder: (context) => const Home()));
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (context) => const SplashScreen()),
+        (_) => false,
+      );
     } else {
       _createidentityHandler();
     }
