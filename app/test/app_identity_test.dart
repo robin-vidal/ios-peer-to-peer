@@ -26,12 +26,11 @@ void main() {
             switch (call.method) {
               case 'isAvailable':
                 return true;
-              case 'createOrLoad':
+              case 'createIdentity':
                 return <Object?, Object?>{
-                  'publicKey': softwareIdentity.signingPublicKey,
+                  'signingPublicKey': softwareIdentity.signingPublicKey,
+                  'agreementSeed': agreementSeed,
                 };
-              case 'createOrLoadAgreementKey':
-                return agreementSeed;
               case 'signDigest':
                 signedDigest = call.arguments as Uint8List;
                 return Uint8List(64);
@@ -53,39 +52,6 @@ void main() {
       await expectLater(identity.toJson(), throwsA(isA<ProtocolException>()));
     },
   );
-
-  test('app identity reports a native key replacement', () async {
-    final softwareIdentity = await Identity.generate();
-    var keyChanged = false;
-
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (call) async {
-          switch (call.method) {
-            case 'isAvailable':
-              return true;
-            case 'createOrLoad':
-              return <Object?, Object?>{
-                'publicKey': softwareIdentity.signingPublicKey,
-                'keyChanged': true,
-              };
-            case 'createOrLoadAgreementKey':
-              return <Object?, Object?>{
-                'agreementKey': Uint8List(32)..[31] = 1,
-                'keyChanged': false,
-              };
-            default:
-              return null;
-          }
-        });
-
-    await createAppIdentity(
-      signing: SecureEnclaveSigning(),
-      onKeyChanged: () => keyChanged = true,
-      softwareIdentity: false,
-    );
-
-    expect(keyChanged, isTrue);
-  });
 
   test(
     'app identity refuses to initialize without hardware-backed signing',
@@ -114,4 +80,41 @@ void main() {
       expect(keyCreationCalled, isFalse);
     },
   );
+
+  test('a missing identity is reported as absent', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'isAvailable') return true;
+          throw PlatformException(code: 'key-not-found');
+        });
+
+    final identity = await getAppIdentity(
+      signing: SecureEnclaveSigning(),
+      softwareIdentity: false,
+    );
+
+    expect(identity, isNull);
+  });
+
+  test('other load failures surface and never create an identity', () async {
+    final calls = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          calls.add(call.method);
+          if (call.method == 'isAvailable') return true;
+          throw PlatformException(code: 'key-load-failed');
+        });
+
+    await expectLater(
+      getAppIdentity(signing: SecureEnclaveSigning(), softwareIdentity: false),
+      throwsA(
+        isA<SecureEnclaveSigningException>().having(
+          (error) => error.code,
+          'code',
+          'key-load-failed',
+        ),
+      ),
+    );
+    expect(calls, isNot(contains('createIdentity')));
+  });
 }

@@ -22,8 +22,12 @@ const (
 
 	authTimeout  = 10 * time.Second
 	writeTimeout = 10 * time.Second
+	idleTimeout  = 30 * time.Minute
 
-	maxConns = 1024
+	maxConns          = 1024
+	maxConnsPerSource = 16
+
+	acceptBackoff = 100 * time.Millisecond
 
 	maxHandshakes = 10
 
@@ -67,34 +71,24 @@ func main() {
 	fmt.Printf("server: listening on %s\n", addr)
 
 	slots := make(chan struct{}, maxConns)
+	sources := newSourceLimiter(maxConnsPerSource)
 
 	var nextConn atomic.Uint64
 
-	for {
-		conn, err := ln.Accept()
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "server: unable to accept: %v\n", err)
-			continue
-		}
-
-		select {
-		case slots <- struct{}{}:
-			connID := nextConn.Add(1)
-			go func() {
-				defer func() { <-slots }()
-				handleConnection(conn, reg, connID)
-			}()
-		default:
-			// Refused for lack of a slot: a failed close leaves nothing to recover.
-			_ = conn.Close()
-		}
-	}
+	err = serve(ln, acceptBackoff, func(conn net.Conn) {
+		connID := nextConn.Add(1)
+		admit(conn, sources, slots, func(c net.Conn) {
+			handleConnection(c, reg, connID, authTimeout, idleTimeout)
+		})
+	})
+	fmt.Fprintf(os.Stderr, "server: stopped accepting: %v\n", err)
+	os.Exit(1)
 }
 
-func handleConnection(conn net.Conn, reg *Registry, connID uint64) {
+func handleConnection(conn net.Conn, reg *Registry, connID uint64, auth, idle time.Duration) {
 	defer conn.Close()
 
-	if err := conn.SetDeadline(time.Now().Add(authTimeout)); err != nil {
+	if err := conn.SetDeadline(time.Now().Add(auth)); err != nil {
 		return
 	}
 
@@ -145,11 +139,6 @@ func handleConnection(conn net.Conn, reg *Registry, connID uint64) {
 			err = h.hello(reply, fields)
 		case "AUTH":
 			err = h.auth(reply, fields)
-			if h.authed {
-				if clearErr := conn.SetReadDeadline(time.Time{}); clearErr != nil {
-					return
-				}
-			}
 		case "PUBLISH":
 			err = doPublish(reg, reply, fields, h.id, connID)
 		case "FETCH":
@@ -163,6 +152,12 @@ func handleConnection(conn net.Conn, reg *Registry, connID uint64) {
 		}
 		if err != nil {
 			return
+		}
+
+		if h.authed {
+			if err := conn.SetReadDeadline(time.Now().Add(idle)); err != nil {
+				return
+			}
 		}
 	}
 }

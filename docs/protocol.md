@@ -14,9 +14,9 @@ Every address it stores is encrypted for a single contact, so the registry holds
 - Command verbs are case insensitive. Ids are lowercased on input.
 - Base64 is standard encoding with padding. Ids are 64 lowercase hexadecimal characters.
 - A connection has 10 seconds from accept to reach a successful `AUTH`, not extendable by sending commands. The TLS handshake runs inside that budget.
-- Once authenticated the read deadline is cleared, since staying connected is what keeps a peer present, and a dead peer is caught by TCP keepalive every 30 seconds. The intended bound on an authenticated connection is 30 minutes with no command, after which the server closes it and the peer reconnects and republishes, which it has to do anyway because a blob lives only as long as the connection that published it. That bound is stated here before it exists in the server: today a connection that authenticates and then goes silent holds its slot until the peer or the network drops it.
+- Once authenticated the 10 second budget gives way to an idle bound: a connection that sends no command for 30 minutes is closed, and the peer reconnects and republishes, which it has to do anyway because a blob lives only as long as the connection that published it. Every command resets the bound, so an active peer is never cut. A dead peer is also caught by TCP keepalive every 30 seconds.
 - Every reply has 10 seconds to reach the client. A peer that stops reading is closed when that deadline passes, and that close is silent too: the only channel an `ERR` could travel on is the one that is blocked.
-- At most 10 `HELLO` attempts per connection, at most 16 concurrent connections from one source address, and at most 1024 concurrent connections server wide. The per source bound is 16 and not 1 because several peers can share one public address behind NAT. Without it one client reaches the server wide ceiling on its own. Like the idle bound, this one is intent and not yet behaviour: the server counts connections only in total.
+- At most 10 `HELLO` attempts per connection, at most 16 concurrent connections from one source address, and at most 1024 concurrent connections server wide. The per source bound is 16 and not 1 because several peers can share one public address behind NAT. Without it one client reaches the server wide ceiling on its own. A connection over either bound is closed as soon as it is accepted, before the TLS handshake, so refusing it costs less than opening it, and no `ERR` is sent. A source is one IPv4 address or one IPv6 /64, since one IPv6 host usually holds a whole /64 and could otherwise rotate addresses past the bound. When accepting fails, for example once the process runs out of file descriptors, the server waits 100 ms before trying again instead of spinning.
 
 ## Identity
 
@@ -110,6 +110,14 @@ Each part earns its place:
 A reader that skips the signature check learns an address with no author, and a reader that skips the timestamp accepts any address the server chooses to replay. Both checks are the client's responsibility.
 
 One blob per contact, so a peer that changes network republishes once per contact.
+
+## Published address
+
+There is no `WHOAMI`: the registry sees a TLS connection and never reports its remote address back, so nothing tells a peer its own reachable address. The address a peer publishes is therefore built locally, from the address of one of its own network interfaces and the port its peer listener is bound to.
+
+The interface is chosen in this order: a private IPv4 address (`10/8`, `172.16/12`, `192.168/16`), then any other IPv4 address, then a unique local IPv6 address (`fc00::/7`), then any other IPv6 address. Loopback, link local, multicast and unspecified addresses are never published. With no usable interface the client refuses to publish rather than guessing.
+
+This works when both peers share one local network, which is the setting of this project: both peers are online at once and the demo of #58 runs on one network. It does not survive a NAT or a carrier network, where the interface address is not the address the other peer can reach. That limit is stated here on purpose rather than discovered during the demo.
 
 ## Lifetime
 

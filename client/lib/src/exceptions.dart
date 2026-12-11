@@ -15,6 +15,10 @@ class ProtocolException extends RegistryException {
   const ProtocolException(super.message);
 }
 
+class OutboxFullException extends RegistryException {
+  const OutboxFullException(super.message);
+}
+
 class DecryptionException extends RegistryException {
   const DecryptionException(super.message);
 }
@@ -29,6 +33,14 @@ class BlobAuthenticityException extends RegistryException {
 
 class BlobStaleException extends RegistryException {
   const BlobStaleException(super.message);
+}
+
+class PeerUnreachableException extends RegistryException {
+  const PeerUnreachableException(super.message);
+}
+
+class NoLocalAddressException extends RegistryException {
+  const NoLocalAddressException(super.message);
 }
 
 class ServerErrorException extends RegistryException {
