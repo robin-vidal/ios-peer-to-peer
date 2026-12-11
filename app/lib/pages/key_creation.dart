@@ -54,17 +54,6 @@ class _KeyCreationState extends State<KeyCreation> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Align(
-            alignment: AlignmentGeometry.centerLeft,
-            child: TextButton.icon(
-              onPressed: () {
-                Navigator.of(context).pop();
-              },
-              icon: Icon(Icons.arrow_back_ios_outlined),
-              label: Text("Back"),
-            ),
-          ),
-
           Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12),

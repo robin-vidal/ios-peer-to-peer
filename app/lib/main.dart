@@ -6,8 +6,6 @@ import 'package:p2pchat/widgets/bottom_nav_bar.dart';
 import 'package:registry_client/registry_client.dart';
 import 'package:p2pchat/pages/splash_screen.dart';
 
-import 'app_identity.dart';
-
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
@@ -23,7 +21,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Flutter Demo',
+      title: 'p2pchat',
       theme: IOS27Theme.light(),
       darkTheme: IOS27Theme.dark(),
       themeMode: ThemeMode.dark,
@@ -33,17 +31,14 @@ class MyApp extends StatelessWidget {
 }
 
 class Home extends StatelessWidget {
-  const Home({super.key, this.identityLoader});
+  const Home({super.key, required this.identity});
 
-  final Future<String> Function()? identityLoader;
+  final Identity identity;
 
   @override
   Widget build(BuildContext context) {
     return BottomNavBar(
-      homeWidget: MyHomePage(
-        title: 'Home Page',
-        identityLoader: identityLoader,
-      ),
+      homeWidget: MyHomePage(title: 'Home Page', identity: identity),
       codeWidget: MyCard(188),
       settingsWidget: Text('Settings'),
     );
@@ -51,7 +46,7 @@ class Home extends StatelessWidget {
 }
 
 class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title, this.identityLoader});
+  const MyHomePage({super.key, required this.title, required this.identity});
 
   // This widget is the home page of your application. It is stateful, meaning
   // that it has a State object (defined below) that contains fields that affect
@@ -63,7 +58,7 @@ class MyHomePage extends StatefulWidget {
   // always marked "final".
 
   final String title;
-  final Future<String> Function()? identityLoader;
+  final Identity identity;
 
   @override
   State<MyHomePage> createState() => _MyHomePageState();
@@ -71,27 +66,6 @@ class MyHomePage extends StatefulWidget {
 
 class _MyHomePageState extends State<MyHomePage> {
   int _counter = 0;
-  late final Future<String> _identityId;
-  bool _keyChanged = false;
-  bool _keyChangedAlertShown = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _identityId = (widget.identityLoader ?? _loadAppIdentity)();
-  }
-
-  Future<String> _loadAppIdentity() async {
-    Identity? identity = await getAppIdentity();
-    if (identity == null) {
-      identity = await createAppIdentity();
-      setState(() {
-        _keyChanged = true;
-      });
-    }
-
-    return identity.id;
-  }
 
   void _incrementCounter() {
     setState(() {
@@ -141,43 +115,8 @@ class _MyHomePageState extends State<MyHomePage> {
           // wireframe for each widget.
           mainAxisAlignment: .center,
           children: [
-            FutureBuilder<String>(
-              future: _identityId,
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return Text(
-                    'Secure identity setup failed: ${snapshot.error}',
-                  );
-                }
-                if (!snapshot.hasData) {
-                  return const Text('Initializing secure identity...');
-                }
-                if (_keyChanged && !_keyChangedAlertShown) {
-                  _keyChangedAlertShown = true;
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (!mounted) return;
-                    showDialog<void>(
-                      context: context,
-                      builder: (dialogContext) => AlertDialog(
-                        title: const Text('Identity key changed'),
-                        content: const Text(
-                          'A new signing or agreement key replaced the previous local identity. '
-                          'Peers will not be told this change is continuity.',
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.of(dialogContext).pop(),
-                            child: const Text('OK'),
-                          ),
-                        ],
-                      ),
-                    );
-                  });
-                }
-                return Text(
-                  'Secure identity ready: ${snapshot.data!.substring(0, 8)}',
-                );
-              },
+            Text(
+              'Secure identity ready: ${widget.identity.id.substring(0, 8)}',
             ),
             const Text('You have pushed the button this many times:'),
             Text(

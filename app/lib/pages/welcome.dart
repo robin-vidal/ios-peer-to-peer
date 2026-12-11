@@ -52,7 +52,7 @@ class Welcome extends StatelessWidget {
         children: [
           Align(
             alignment: AlignmentGeometry.center,
-            child: Image.asset('assets/icons/logo.png'),
+            child: Image.asset('assets/icons/logo.png', width: 64, height: 64),
           ),
           Text(
             "Welcome to\np2pchat",
