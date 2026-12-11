@@ -39,7 +39,7 @@ class _MyCardState extends State<MyCard> {
       child: identity == null
           ? const SizedBox.shrink()
           : QrImageView(
-              data: identity.card.toDB(),
+              data: identity.card.encode(),
               size: widget.qrSize,
               version: QrVersions.auto,
               backgroundColor: IOS27Colors.grayWhite,
@@ -96,7 +96,7 @@ class _MyCardState extends State<MyCard> {
                     if (identity != null) {
                       SharePlus.instance.share(
                         ShareParams(
-                          text: identity.card.toDB(),
+                          text: identity.card.encode(),
                           title: 'Share your ID',
                         ),
                       );
