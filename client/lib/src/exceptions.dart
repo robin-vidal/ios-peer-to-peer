@@ -23,6 +23,10 @@ class DecryptionException extends RegistryException {
   const DecryptionException(super.message);
 }
 
+class MessageAuthenticityException extends RegistryException {
+  const MessageAuthenticityException(super.message);
+}
+
 class BlobAuthenticityException extends RegistryException {
   const BlobAuthenticityException(super.message);
 }
