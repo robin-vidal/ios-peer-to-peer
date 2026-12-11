@@ -16,3 +16,15 @@ export 'src/peer_address.dart' show PeerAddress, SignedPeerAddress;
 export 'src/peer_tls.dart'
     show FrameConnection, PeerCertificate, dialPeer, listenForPeers;
 export 'src/registry_client.dart' show RegistryClient, authDomain;
+export 'src/outbox.dart'
+    show
+        FileOutboxStore,
+        MemoryOutboxStore,
+        Outbox,
+        OutboxEntry,
+        OutboxState,
+        OutboxStore,
+        maxOutboxEntries;
+export 'src/outbox_flusher.dart'
+    show OutboxFlusher, OutboxSender, PollPolicy, PresenceCheck;
+   
