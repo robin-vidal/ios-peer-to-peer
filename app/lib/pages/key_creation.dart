@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:p2pchat/app_identity.dart';
 import 'package:p2pchat/custom_icons.dart';
+import 'package:p2pchat/main.dart';
 import 'package:p2pchat/theme/ios27/ios27_colors.dart';
 import 'package:p2pchat/theme/ios27/ios27_typography.dart';
 
@@ -16,6 +18,34 @@ class KeyCreation extends StatefulWidget {
 }
 
 class _KeyCreationState extends State<KeyCreation> {
+  bool _keyCreated = false;
+
+  Future<void> _createidentityHandler() async {
+    try {
+      createAppIdentity();
+      setState(() {
+        _keyCreated = true;
+      });
+    } catch (e) {
+      const snackBar = SnackBar(
+        content: Text(
+          'An error occured when creating your identity. Please try again.',
+        ),
+      );
+      ScaffoldMessenger.of(context).showSnackBar(snackBar);
+    }
+  }
+
+  void _onBottomButtonClick() {
+    if (_keyCreated) {
+      Navigator.of(
+        context,
+      ).pushReplacement(MaterialPageRoute(builder: (context) => const Home()));
+    } else {
+      _createidentityHandler();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
@@ -46,27 +76,51 @@ class _KeyCreationState extends State<KeyCreation> {
           Text("Protect Your Key", textAlign: TextAlign.center),
           Text(
             "Your signing key is created inside the Secure Enclave and never leaves it. Face ID is required every time time it signs.",
+            textAlign: TextAlign.center,
+            style: _secondaryFootnote,
           ),
 
           Align(
             alignment: AlignmentGeometry.bottomCenter,
-            child: SizedBox(
-              height: 50,
-              child: ElevatedButton(
-                onPressed: () {},
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _buttonFill,
-                  foregroundColor: IOS27Colors.grayWhite,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+            child: Column(
+              children: [
+                _keyCreated
+                    ? Container(
+                        height: 50,
+                        width: double.infinity,
+                        alignment: Alignment.centerLeft,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        decoration: BoxDecoration(
+                          color: IOS27Colors.darkBackgroundTertiary,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.check_outlined, color: Colors.green),
+                            Text("Key pair created"),
+                          ],
+                        ),
+                      )
+                    : SizedBox.shrink(),
+                SizedBox(
+                  height: 50,
+                  child: ElevatedButton(
+                    onPressed: _onBottomButtonClick,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _buttonFill,
+                      foregroundColor: IOS27Colors.grayWhite,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: Text(
+                      _keyCreated ? 'Continue' : 'Create Identity',
+                      style: IOS27Typography.bodyEmphasized,
+                    ),
                   ),
                 ),
-                child: Text(
-                  'Create Identity',
-                  style: IOS27Typography.bodyEmphasized,
-                ),
-              ),
+              ],
             ),
           ),
         ],
