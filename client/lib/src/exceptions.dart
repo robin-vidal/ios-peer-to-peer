@@ -31,6 +31,14 @@ class BlobStaleException extends RegistryException {
   const BlobStaleException(super.message);
 }
 
+class PeerUnreachableException extends RegistryException {
+  const PeerUnreachableException(super.message);
+}
+
+class NoLocalAddressException extends RegistryException {
+  const NoLocalAddressException(super.message);
+}
+
 class ServerErrorException extends RegistryException {
   const ServerErrorException(this.token, super.message);
 

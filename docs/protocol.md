@@ -111,6 +111,14 @@ A reader that skips the signature check learns an address with no author, and a 
 
 One blob per contact, so a peer that changes network republishes once per contact.
 
+## Published address
+
+There is no `WHOAMI`: the registry sees a TLS connection and never reports its remote address back, so nothing tells a peer its own reachable address. The address a peer publishes is therefore built locally, from the address of one of its own network interfaces and the port its peer listener is bound to.
+
+The interface is chosen in this order: a private IPv4 address (`10/8`, `172.16/12`, `192.168/16`), then any other IPv4 address, then a unique local IPv6 address (`fc00::/7`), then any other IPv6 address. Loopback, link local, multicast and unspecified addresses are never published. With no usable interface the client refuses to publish rather than guessing.
+
+This works when both peers share one local network, which is the setting of this project: both peers are online at once and the demo of #58 runs on one network. It does not survive a NAT or a carrier network, where the interface address is not the address the other peer can reach. That limit is stated here on purpose rather than discovered during the demo.
+
 ## Lifetime
 
 A blob lives as long as the connection that published it. When a connection closes, every blob it published is dropped, and only those.
