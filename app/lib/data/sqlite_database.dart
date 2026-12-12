@@ -42,4 +42,8 @@ CREATE TABLE ChatMessage (
     final db = await getDb();
     db.close();
   }
+
+  static Future<void> deleteDatabaseFile() async {
+    deleteDatabase(await getDatabasesPath());
+  }
 }
