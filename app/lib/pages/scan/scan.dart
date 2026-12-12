@@ -15,14 +15,16 @@ const double _scanWindowSize = 256;
 const double _scanWindowOffset = -61;
 
 class Scan extends StatefulWidget {
-  const Scan({super.key});
+  const Scan({super.key, this.toUpdate});
+
+  final Contact? toUpdate;
 
   @override
   State<StatefulWidget> createState() => _ScanState();
 }
 
 class _ScanState extends State<Scan> {
-  final ScanViewModel scanViewModel = ScanViewModel();
+  late final ScanViewModel scanViewModel;
   final MobileScannerController controller = MobileScannerController();
 
   bool _sheetOpen = false;
@@ -30,6 +32,7 @@ class _ScanState extends State<Scan> {
   @override
   void initState() {
     super.initState();
+    ScanViewModel(nameText: (widget.toUpdate?.name ?? ''));
     scanViewModel.addListener(_onScanViewModelChanged);
   }
 
@@ -57,6 +60,7 @@ class _ScanState extends State<Scan> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(10)),
       ),
       builder: (sheetContext) => _NewContactSheet(
+        contact: widget.toUpdate,
         scanViewModel: scanViewModel,
         card: ContactCard.decode(scanViewModel.scannedFingerprint!),
         onAdd: () => _addContact(sheetContext),
@@ -81,10 +85,19 @@ class _ScanState extends State<Scan> {
         fontSize: 16.0,
       );
     } else {
-      await Contact.insert(
-        ContactCard.decode(scanViewModel.scannedFingerprint!),
-        scanViewModel.nameText,
-      );
+      if (widget.toUpdate != null) {
+        await Contact.update(
+          widget.toUpdate!.id,
+          scanViewModel.nameText,
+          scanViewModel.scannedFingerprint!,
+          widget.toUpdate!.blocked,
+        );
+      } else {
+        await Contact.insert(
+          ContactCard.decode(scanViewModel.scannedFingerprint!),
+          scanViewModel.nameText,
+        );
+      }
 
       Fluttertoast.showToast(
         msg: 'Contact ${scanViewModel.nameText} added.',
@@ -314,11 +327,13 @@ class _NewContactSheet extends StatelessWidget {
     required this.scanViewModel,
     required this.card,
     required this.onAdd,
+    required this.contact,
   });
 
   final ScanViewModel scanViewModel;
   final ContactCard card;
   final VoidCallback onAdd;
+  final Contact? contact;
 
   static final TextStyle _secondaryFootnote = IOS27Typography.footnote.copyWith(
     color: IOS27Colors.darkLabelSecondary,
@@ -368,7 +383,7 @@ class _NewContactSheet extends StatelessWidget {
             child: GestureDetector(
               onTap: onAdd,
               child: Text(
-                'Add',
+                contact != null ? 'Add' : "Update",
                 style: IOS27Typography.body.copyWith(color: IOS27Colors.blue),
               ),
             ),
@@ -410,6 +425,7 @@ class _NewContactSheet extends StatelessWidget {
                 isDense: true,
                 contentPadding: EdgeInsets.zero,
               ),
+              controller: TextEditingController(text: contact?.name),
               onChanged: scanViewModel.onNameTextChange,
             ),
           ),

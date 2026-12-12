@@ -3,6 +3,8 @@ import 'package:fluttertoast/fluttertoast.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 class ScanViewModel extends ChangeNotifier {
+  ScanViewModel({this._nameText = ''});
+
   String? _scannedFingerprint;
   String _nameText = '';
 
