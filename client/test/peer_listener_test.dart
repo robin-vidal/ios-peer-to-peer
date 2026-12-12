@@ -172,7 +172,7 @@ void main() {
       handshake: (connection, admit) async {
         admit('alice');
         await Completer<void>().future;
-        return 'alice';
+        return ('alice', fakeSessionKeys());
       },
     );
 
@@ -189,13 +189,14 @@ void main() {
   test('a handshake that names a contact it did not admit is refused',
       () async {
     final bobSessions = SessionTable();
+    final refusedKeys = fakeSessionKeys();
     final opened = <PeerSession>[];
     final listener = await startBob(
       bobSessions,
       opened,
       handshake: (connection, admit) async {
         admit('alice');
-        return 'mallory';
+        return ('mallory', refusedKeys);
       },
     );
 
@@ -207,6 +208,8 @@ void main() {
     expect(await socket.next().timeout(const Duration(seconds: 2)), isNull);
     expect(opened, isEmpty);
     expect(bobSessions.length, 0);
+    expect(refusedKeys.sendKey.every((byte) => byte == 0), isTrue);
+    expect(refusedKeys.receiveKey.every((byte) => byte == 0), isTrue);
   });
 
   test('pending handshakes are capped', () async {

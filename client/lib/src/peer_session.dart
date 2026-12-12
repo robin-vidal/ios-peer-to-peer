@@ -3,6 +3,7 @@ import 'dart:async';
 import 'exceptions.dart';
 import 'frame.dart';
 import 'peer_tls.dart';
+import 'session_handshake.dart';
 
 const Duration keepaliveInterval = Duration(seconds: 20);
 const Duration peerSilenceTimeout = Duration(seconds: 60);
@@ -10,12 +11,12 @@ const Duration handshakeTimeout = Duration(seconds: 5);
 
 enum PeerRole { dialer, listener }
 
-typedef ListenerHandshake = Future<String> Function(
+typedef ListenerHandshake = Future<(String, SessionKeys)> Function(
   FrameConnection connection,
   bool Function(String contactId) admit,
 );
 
-typedef DialerHandshake = Future<void> Function(
+typedef DialerHandshake = Future<SessionKeys> Function(
   FrameConnection connection,
   String contactId,
 );
@@ -62,6 +63,7 @@ class PeerSession {
   PeerSession._({
     required this.contactId,
     required this.role,
+    required this.keys,
     required FrameConnection connection,
     required SessionTable table,
     required Duration keepaliveEvery,
@@ -74,6 +76,7 @@ class PeerSession {
   static PeerSession open({
     required String contactId,
     required PeerRole role,
+    required SessionKeys keys,
     required FrameConnection connection,
     required SessionTable table,
     Duration keepaliveEvery = keepaliveInterval,
@@ -82,6 +85,7 @@ class PeerSession {
     final session = PeerSession._(
       contactId: contactId,
       role: role,
+      keys: keys,
       connection: connection,
       table: table,
       keepaliveEvery: keepaliveEvery,
@@ -94,6 +98,9 @@ class PeerSession {
 
   final String contactId;
   final PeerRole role;
+
+  /// The keys the handshake derived, wiped when the session closes.
+  final SessionKeys keys;
 
   final FrameConnection _connection;
   final SessionTable _table;
@@ -128,6 +135,7 @@ class PeerSession {
     _keepaliveTimer?.cancel();
     _silenceTimer?.cancel();
     _table._remove(this);
+    keys.wipe();
     await _connection.close().onError((_, __) {});
     unawaited(_frames.close());
     _done.complete();

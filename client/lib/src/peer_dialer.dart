@@ -5,6 +5,7 @@ import 'exceptions.dart';
 import 'peer_address.dart';
 import 'peer_session.dart';
 import 'peer_tls.dart';
+import 'session_handshake.dart';
 
 class ReconnectPolicy {
   const ReconnectPolicy({
@@ -117,6 +118,7 @@ class PeerDialer {
     }
 
     FrameConnection? connection;
+    SessionKeys? keys;
     try {
       final socket = await dialPeer(
         host: address.host,
@@ -124,14 +126,16 @@ class PeerDialer {
         timeout: _connectTimeout,
       );
       connection = FrameConnection(socket);
-      await _handshake(connection, contactId).timeout(_handshakeTimeout);
+      keys = await _handshake(connection, contactId).timeout(_handshakeTimeout);
       return PeerSession.open(
         contactId: contactId,
         role: PeerRole.dialer,
+        keys: keys,
         connection: connection,
         table: _sessions,
       );
     } on Object {
+      keys?.wipe();
       _sessions.cancelReservation(contactId);
       await connection?.close().onError((_, __) {});
       rethrow;
