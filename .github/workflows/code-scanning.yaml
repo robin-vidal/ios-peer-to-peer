@@ -23,6 +23,8 @@ env:
   SEMGREP_VERSION: 1.184.0
   SHELLCHECK_VERSION: v0.11.0
   SHELLCHECK_SHA256: 8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198
+  GITLEAKS_VERSION: 8.30.1
+  GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
 
 jobs:
   changes:
@@ -428,6 +430,37 @@ jobs:
         with:
           sarif_file: shellcheck.sarif
           category: shellcheck
+
+  gitleaks:
+    # every change can carry a secret, so this runs on every event over the whole history
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install
+        run: |
+          curl -fsSL -o gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v$GITLEAKS_VERSION/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "$GITLEAKS_SHA256  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
+          sudo install gitleaks /usr/local/bin/gitleaks
+          rm gitleaks.tar.gz gitleaks
+      - name: Scan
+        # --redact keeps every secret out of the public log and of the SARIF
+        run: |
+          gitleaks git --redact --no-banner --exit-code 0 \
+            --report-format sarif --report-path gitleaks.sarif .
+      - name: Gate
+        run: .github/scripts/sarif-gate.sh gitleaks.sarif
+      - uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+        with:
+          sarif_file: gitleaks.sarif
+          category: gitleaks
 
   swift-sources:
     needs: changes
