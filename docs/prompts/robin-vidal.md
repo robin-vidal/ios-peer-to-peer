@@ -80,3 +80,7 @@ Method and rules are in [README.md](README.md).
 > #126 rediges les actions github pour deplacer toutes les issues de vers in progress quand une PR est en draft ou vers review quand elles sont en mode normal
 
 > J'ai l'impression que certaines CI se trigger même quand ça sert à rien
+
+## App screens
+
+> implements le front 1:1 en te tenant a la maquette pour #63
