@@ -15,7 +15,7 @@ class SqliteDatabase {
       createdAt INTEGER NOT NULL
 );
 CREATE TABLE ChatMessage (
-  id INTEGER PRIMARY KEY AUTOINCREMENT
+  id STRING PRIMARY KEY AUTOINCREMENT
   conversationId STRING NOT NULL,
   message STRING NOT NULL,
   byUser INTEGER NOT NULL,

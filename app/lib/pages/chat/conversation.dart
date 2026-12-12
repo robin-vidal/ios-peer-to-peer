@@ -22,7 +22,7 @@ class Conversation extends StatefulWidget {
   final String name;
   final Contact contact;
   final Identity appIdentity;
-  final String conversationId;
+  final Uint8List conversationId;
 
   @override
   State<StatefulWidget> createState() => _ConversationState();

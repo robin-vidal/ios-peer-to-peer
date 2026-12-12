@@ -129,13 +129,25 @@ class ChatViewModel extends ChangeNotifier {
                   final results = await ledger.receive(event.payload);
                   for (var message in results.delivered) {
                     ChatMessageModel.addMessages(
-                      message.conversationId.toString(),
+                      message.conversationId,
                       message.body.toString(),
                       false,
                       message.timestamp,
                     );
                     final ackPayload = await ledger.acknowledge(message);
                     session.send(FrameType.ack, ackPayload.payload);
+                  }
+                } else if (event.type == FrameType.ack) {
+                  if (await ledger.receiveAck(event.payload)) {
+                    final ackMessage = openAck(
+                      author: appIdentity,
+                      acker: contact.contactCard,
+                      payload: event.payload,
+                    );
+                    ChatMessageModel.ackMessage(
+                      ackMessage.conversationId,
+                      ackMessage.msgId,
+                    );
                   }
                 }
               });

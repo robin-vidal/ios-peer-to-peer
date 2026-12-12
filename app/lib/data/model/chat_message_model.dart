@@ -6,8 +6,8 @@ import 'package:p2pchat/utils.dart';
 import 'package:registry_client/registry_client.dart';
 
 class ChatMessageModel {
-  final int id;
-  final String conversationId;
+  final Uint8List id;
+  final Uint8List conversationId;
   final String message;
   final bool byUser;
   final bool ack;
@@ -26,7 +26,7 @@ class ChatMessageModel {
   });
 
   static Future<List<ChatMessageModel>> getMessages(
-    String conversationId,
+    Uint8List conversationId,
   ) async {
     final key = await _signing.getOrCreateStorageKey();
     final database = await _db.getDb();
@@ -55,8 +55,10 @@ class ChatMessageModel {
 
       result.add(
         ChatMessageModel._(
-          id: row["id"] as int,
-          conversationId: conversationId,
+          id: Uint8List.fromList((row["id"] as String).codeUnits),
+          conversationId: Uint8List.fromList(
+            (row["conversationId"] as String).codeUnits,
+          ),
           message: message,
           byUser: row['byUser'] as bool,
           ack: row['ack'] as bool,
@@ -69,7 +71,7 @@ class ChatMessageModel {
   }
 
   static Future<void> addMessages(
-    String conversationId,
+    Uint8List conversationId,
     String message,
     bool byUser,
     DateTime timestamp,
@@ -80,7 +82,7 @@ class ChatMessageModel {
     final encryptedMessage = aesGcmSeal(
       key: key,
       nonce: Uint8List(gcmNonceLength),
-      associatedData: stringToIntList(conversationId),
+      associatedData: conversationId,
       plaintext: stringToIntList(message),
     );
 
@@ -93,23 +95,29 @@ class ChatMessageModel {
     });
   }
 
-  static Future<void> ackMessage(String conversationId, int messageId) async {
+  static Future<void> ackMessage(
+    Uint8List conversationId,
+    Uint8List messageId,
+  ) async {
     final database = await _db.getDb();
 
     database.update(
       "ChatMessage",
       {'ack': true},
       where: "id = ? AND conversationId = ?",
-      whereArgs: [messageId, conversationId],
+      whereArgs: [
+        String.fromCharCodes(messageId),
+        String.fromCharCodes(conversationId),
+      ],
     );
   }
 
-  static Future<void> deleteConversation(String conversationId) async {
+  static Future<void> deleteConversation(Uint8List conversationId) async {
     final database = await _db.getDb();
     database.delete(
       "ChatMessage",
       where: "conversationId = ?",
-      whereArgs: [conversationId],
+      whereArgs: [String.fromCharCodes(conversationId)],
     );
   }
 }

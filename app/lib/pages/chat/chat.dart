@@ -211,7 +211,7 @@ class _ChatState extends State<Chat> {
                                 conversationId: conversationIdOf(
                                   widget.appIdentity.id,
                                   contact.id,
-                                ).toString(),
+                                ),
                               ),
                             ),
                           );
