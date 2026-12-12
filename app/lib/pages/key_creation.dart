@@ -87,7 +87,7 @@ class _KeyCreationState extends State<KeyCreation> {
                     color: IOS27Colors.darkBackgroundTertiary,
                   ),
                   child: const Icon(
-                    CustomIcons.face_id_logo,
+                    CustomIcons.faceIdLogo,
                     color: IOS27Colors.blue,
                     size: 44,
                   ),

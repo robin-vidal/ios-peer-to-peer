@@ -19,6 +19,9 @@ class YourData extends StatelessWidget {
   Future<void> _onAgree(BuildContext context) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(consentSharedKey, true);
+    if (!context.mounted) {
+      return;
+    }
     Navigator.of(context)
         .push(MaterialPageRoute(builder: (context) => const KeyCreation()));
   }
