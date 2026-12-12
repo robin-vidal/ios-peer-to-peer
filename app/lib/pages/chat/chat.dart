@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:p2pchat/data/model/contact.dart';
 import 'package:p2pchat/pages/chat/chat_view_model.dart';
 import 'package:p2pchat/pages/chat/contact_edit.dart';
+import 'package:p2pchat/pages/chat/conversation.dart';
 import 'package:p2pchat/pages/scan/scan.dart';
 import 'package:p2pchat/theme/ios27/ios27_colors.dart';
 import 'package:p2pchat/theme/ios27/ios27_typography.dart';
@@ -33,15 +34,6 @@ class _ChatState extends State<Chat> {
   bool _isEdit = false;
   String _filter = "";
 
-  List<Contact> _contacts = [];
-
-  Future<void> _fetchContacts() async {
-    final contacts = await Contact.getContacts();
-    setState(() {
-      _contacts = contacts.toList();
-    });
-  }
-
   Future<void> _setUp() async {
     chatViewModel = ChatViewModel(
       registryHost: widget.registryHost,
@@ -50,8 +42,7 @@ class _ChatState extends State<Chat> {
       appIdentity: widget.appIdentity,
     );
 
-    await Future.wait([_fetchContacts(), chatViewModel.connect()]);
-    chatViewModel.publishAndFetchAddresses(_contacts);
+    await chatViewModel.connect();
   }
 
   @override
@@ -100,11 +91,11 @@ class _ChatState extends State<Chat> {
 
   @override
   Widget build(BuildContext context) {
-    final showedContacts = _contacts
+    final showedContacts = chatViewModel.contacts
         .where((c) => c.name != null && c.name!.contains(_filter))
         .toList();
 
-    final onlineContactsNumber = _contacts.length;
+    final onlineContactsNumber = chatViewModel.contacts.length;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 22, 16, 24),
@@ -204,12 +195,27 @@ class _ChatState extends State<Chat> {
                                 onDeleteClick: () async {
                                   navigator.pop();
                                   await Contact.delete(contact.id);
-                                  _fetchContacts();
+                                  chatViewModel.refreshContact();
                                 },
                               ),
                             ),
                           );
-                        } else {}
+                        } else {
+                          navigator.push(
+                            MaterialPageRoute(
+                              builder: (_) => Conversation(
+                                outbox: chatViewModel.outbox,
+                                appIdentity: widget.appIdentity,
+                                name: contact.name ?? 'Unamed',
+                                contact: contact,
+                                conversationId: conversationIdOf(
+                                  widget.appIdentity.id,
+                                  contact.id,
+                                ).toString(),
+                              ),
+                            ),
+                          );
+                        }
                       },
                       child: _ContactRow(
                         contact: contact,
@@ -236,7 +242,7 @@ class _ChatState extends State<Chat> {
           _registryStatus(),
 
           Text(
-            "$onlineContactsNumber of ${_contacts.length} reachable now. The registry only hands out addresses.",
+            "$onlineContactsNumber of ${chatViewModel.contacts.length} reachable now. The registry only hands out addresses.",
           ),
         ],
       ),

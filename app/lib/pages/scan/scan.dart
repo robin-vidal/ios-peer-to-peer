@@ -32,7 +32,7 @@ class _ScanState extends State<Scan> {
   @override
   void initState() {
     super.initState();
-    ScanViewModel(nameText: (widget.toUpdate?.name ?? ''));
+    scanViewModel = ScanViewModel(nameText: (widget.toUpdate?.name ?? ''));
     scanViewModel.addListener(_onScanViewModelChanged);
   }
 

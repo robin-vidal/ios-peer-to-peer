@@ -14,3 +14,13 @@ String groupCharacters(String text, int letterPerBlock) {
 
   return res.toString();
 }
+
+List<int> stringToIntList(String message) {
+  var result = <int>[];
+
+  for (var i = 0; i < message.length; i++) {
+    result.add(message.codeUnitAt(i));
+  }
+
+  return result;
+}
