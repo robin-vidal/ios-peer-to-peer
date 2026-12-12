@@ -178,55 +178,59 @@ class _ChatState extends State<Chat> {
             ),
           ),
 
-          ListView.separated(
-            itemBuilder: (context, i) {
-              final contact = showedContacts[i];
-              return GestureDetector(
-                onTap: () {
-                  final navigator = Navigator.of(context);
-                  if (_isEdit) {
-                    navigator.push(
-                      MaterialPageRoute(
-                        builder: (_) => ContactEdit(
-                          contact: contact,
-                          isOnline: false,
-                          onRescanClick: () {
-                            navigator
-                              ..pop()
-                              ..push(
-                                MaterialPageRoute(
-                                  builder: (_) => Scan(toUpdate: contact),
-                                ),
-                              );
-                          },
-                          onDeleteClick: () async {
-                            navigator.pop();
-                            await Contact.delete(contact.id);
-                            _fetchContacts();
-                          },
+          showedContacts.isNotEmpty
+              ? ListView.separated(
+                  itemBuilder: (context, i) {
+                    final contact = showedContacts[i];
+                    return GestureDetector(
+                      onTap: () {
+                        final navigator = Navigator.of(context);
+                        if (_isEdit) {
+                          navigator.push(
+                            MaterialPageRoute(
+                              builder: (_) => ContactEdit(
+                                contact: contact,
+                                isOnline: false,
+                                onRescanClick: () {
+                                  navigator
+                                    ..pop()
+                                    ..push(
+                                      MaterialPageRoute(
+                                        builder: (_) => Scan(toUpdate: contact),
+                                      ),
+                                    );
+                                },
+                                onDeleteClick: () async {
+                                  navigator.pop();
+                                  await Contact.delete(contact.id);
+                                  _fetchContacts();
+                                },
+                              ),
+                            ),
+                          );
+                        } else {}
+                      },
+                      child: _ContactRow(
+                        contact: contact,
+                        notifyNumber: 0,
+                        key: ValueKey(contact.contactCard.shortFingerprint),
+                      ),
+                    );
+                  },
+                  separatorBuilder: (_, _) {
+                    return Expanded(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          border: Border.all(
+                            color: IOS27Colors.darkFillTertiary,
+                          ),
                         ),
                       ),
                     );
-                  } else {}
-                },
-                child: _ContactRow(
-                  contact: contact,
-                  notifyNumber: 0,
-                  key: ValueKey(contact.contactCard.shortFingerprint),
-                ),
-              );
-            },
-            separatorBuilder: (_, _) {
-              return Expanded(
-                child: Container(
-                  decoration: BoxDecoration(
-                    border: Border.all(color: IOS27Colors.darkFillTertiary),
-                  ),
-                ),
-              );
-            },
-            itemCount: showedContacts.length,
-          ),
+                  },
+                  itemCount: showedContacts.length,
+                )
+              : Text("No contact to show."),
 
           _registryStatus(),
 
