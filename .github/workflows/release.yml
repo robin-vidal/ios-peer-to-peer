@@ -1,0 +1,77 @@
+name: release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions: {}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      # the whole history and every tag, so the tag stays annotated and main is known
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: .github/scripts/verify-release-tag.sh "$TAG"
+
+  build:
+    needs: verify
+    runs-on: macos-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          channel: stable
+          flutter-version: 3.50.0
+      - name: Build the unsigned app
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter build ios --release --no-codesign
+      - name: Package the ipa
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          mkdir -p dist/Payload
+          cp -R app/build/ios/iphoneos/Runner.app dist/Payload/
+          cd dist
+          zip -qry "p2pchat-$TAG.ipa" Payload
+          shasum -a 256 "p2pchat-$TAG.ipa" > "p2pchat-$TAG.ipa.sha256"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ipa
+          path: |
+            dist/*.ipa
+            dist/*.ipa.sha256
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: ipa
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" --repo "$REPO" --verify-tag --generate-notes \
+            "p2pchat-$TAG.ipa" "p2pchat-$TAG.ipa.sha256"
