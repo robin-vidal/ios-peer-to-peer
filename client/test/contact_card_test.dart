@@ -4,7 +4,7 @@ import 'package:test/test.dart';
 void main() {
   test('a card round trips through its encoded form', () async {
     final identity = await Identity.generate();
-    final decoded = await ContactCard.decode(identity.card.encode());
+    final decoded = ContactCard.decode(identity.card.encode());
 
     expect(decoded.id, identity.id);
     expect(decoded.signingPublicKey, identity.signingPublicKey);
@@ -17,7 +17,7 @@ void main() {
     final encoded = identity.card.encode();
 
     expect(encoded.contains(identity.id), isFalse);
-    expect((await ContactCard.decode(encoded)).id, identity.id);
+    expect((ContactCard.decode(encoded)).id, identity.id);
   });
 
   test('the short fingerprint is the first 8 characters of the id', () async {

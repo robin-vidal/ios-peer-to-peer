@@ -19,15 +19,15 @@ void main() {
     final signing = Uint8List.fromList(List<int>.filled(publicKeyLength, 1));
     final agreement = Uint8List.fromList(List<int>.filled(publicKeyLength, 2));
 
-    final first = await Identity.deriveId(
+    final first = Identity.deriveId(
       signingPublicKey: signing,
       agreementPublicKey: agreement,
     );
-    final second = await Identity.deriveId(
+    final second = Identity.deriveId(
       signingPublicKey: signing,
       agreementPublicKey: agreement,
     );
-    final swapped = await Identity.deriveId(
+    final swapped = Identity.deriveId(
       signingPublicKey: agreement,
       agreementPublicKey: signing,
     );
@@ -67,7 +67,8 @@ void main() {
     );
   });
 
-  test('an external signer receives the SHA-256 digest and cannot serialize', () async {
+  test('an external signer receives the SHA-256 digest and cannot serialize',
+      () async {
     final signing = await Identity.generate();
     final agreementSeed = scalarToBytes(BigInt.from(7));
     Uint8List? receivedDigest;

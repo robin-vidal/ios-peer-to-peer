@@ -5,6 +5,7 @@ import 'package:p2pchat/data/model/contact.dart';
 import 'package:p2pchat/pages/scan/scan_view_model.dart';
 import 'package:p2pchat/theme/ios27/ios27_colors.dart';
 import 'package:p2pchat/theme/ios27/ios27_typography.dart';
+import 'package:p2pchat/widgets/avatar.dart';
 import 'package:p2pchat/widgets/fingerprint_box.dart';
 import 'package:registry_client/registry_client.dart';
 
@@ -14,14 +15,16 @@ const double _scanWindowSize = 256;
 const double _scanWindowOffset = -61;
 
 class Scan extends StatefulWidget {
-  const Scan({super.key});
+  const Scan({super.key, this.toUpdate});
+
+  final Contact? toUpdate;
 
   @override
   State<StatefulWidget> createState() => _ScanState();
 }
 
 class _ScanState extends State<Scan> {
-  final ScanViewModel scanViewModel = ScanViewModel();
+  late final ScanViewModel scanViewModel;
   final MobileScannerController controller = MobileScannerController();
 
   bool _sheetOpen = false;
@@ -29,6 +32,7 @@ class _ScanState extends State<Scan> {
   @override
   void initState() {
     super.initState();
+    scanViewModel = ScanViewModel(nameText: (widget.toUpdate?.name ?? ''));
     scanViewModel.addListener(_onScanViewModelChanged);
   }
 
@@ -56,8 +60,9 @@ class _ScanState extends State<Scan> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(10)),
       ),
       builder: (sheetContext) => _NewContactSheet(
+        contact: widget.toUpdate,
         scanViewModel: scanViewModel,
-        card: ContactCard.fromDB(scanViewModel.scannedFingerprint!),
+        card: ContactCard.decode(scanViewModel.scannedFingerprint!),
         onAdd: () => _addContact(sheetContext),
       ),
     ).whenComplete(() {
@@ -80,11 +85,19 @@ class _ScanState extends State<Scan> {
         fontSize: 16.0,
       );
     } else {
-      final newContact = Contact(
-        scanViewModel.nameText,
-        scanViewModel.scannedFingerprint!,
-      );
-      await newContact.insert();
+      if (widget.toUpdate != null) {
+        await Contact.update(
+          widget.toUpdate!.id,
+          scanViewModel.nameText,
+          scanViewModel.scannedFingerprint!,
+          widget.toUpdate!.blocked,
+        );
+      } else {
+        await Contact.insert(
+          ContactCard.decode(scanViewModel.scannedFingerprint!),
+          scanViewModel.nameText,
+        );
+      }
 
       Fluttertoast.showToast(
         msg: 'Contact ${scanViewModel.nameText} added.',
@@ -314,11 +327,13 @@ class _NewContactSheet extends StatelessWidget {
     required this.scanViewModel,
     required this.card,
     required this.onAdd,
+    required this.contact,
   });
 
   final ScanViewModel scanViewModel;
   final ContactCard card;
   final VoidCallback onAdd;
+  final Contact? contact;
 
   static final TextStyle _secondaryFootnote = IOS27Typography.footnote.copyWith(
     color: IOS27Colors.darkLabelSecondary,
@@ -368,32 +383,12 @@ class _NewContactSheet extends StatelessWidget {
             child: GestureDetector(
               onTap: onAdd,
               child: Text(
-                'Add',
+                contact != null ? 'Add' : "Update",
                 style: IOS27Typography.body.copyWith(color: IOS27Colors.blue),
               ),
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildAvatar(String name) {
-    return Center(
-      child: Container(
-        width: 64,
-        height: 64,
-        alignment: Alignment.center,
-        decoration: const BoxDecoration(
-          color: IOS27Colors.gray,
-          shape: BoxShape.circle,
-        ),
-        child: Text(
-          name.isEmpty ? '' : name.substring(0, 1).toUpperCase(),
-          style: IOS27Typography.title1Emphasized.copyWith(
-            color: IOS27Colors.grayWhite,
-          ),
-        ),
       ),
     );
   }
@@ -430,6 +425,7 @@ class _NewContactSheet extends StatelessWidget {
                 isDense: true,
                 contentPadding: EdgeInsets.zero,
               ),
+              controller: TextEditingController(text: contact?.name),
               onChanged: scanViewModel.onNameTextChange,
             ),
           ),
@@ -456,7 +452,7 @@ class _NewContactSheet extends StatelessWidget {
                 child: _buildHeader(context),
               ),
               const SizedBox(height: 12),
-              _buildAvatar(scanViewModel.nameText),
+              Avatar(name: scanViewModel.nameText, size: 64, isOnline: false),
               const SizedBox(height: 9),
               Text(
                 'New card, never seen before',

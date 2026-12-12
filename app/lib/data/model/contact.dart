@@ -1,32 +1,62 @@
+import 'package:registry_client/registry_client.dart';
+
 import '../sqlite_database.dart';
 
 class Contact {
-  Contact(this.name, this.fingerprint);
-
-  int? _id;
-  final String? name;
-  final String fingerprint;
-
   static final SqliteDatabase _db = SqliteDatabase();
 
-  factory Contact.fromDatabase(Map<String, Object?> row) {
-    var contact = Contact(row['name'] as String?, row['fingerprint'] as String);
-    contact._id = row['id'] as int;
+  final String id;
+  final String? name;
+  final bool blocked;
+  final int createdAtEpoch;
+  final int lastUpdatedAtEpoch;
+  final ContactCard contactCard;
 
-    return contact;
+  new({
+    required this.id,
+    required this.name,
+    required this.contactCard,
+    required this.createdAtEpoch,
+    required this.lastUpdatedAtEpoch,
+    required this.blocked,
+  });
+
+  static Contact _dbToEntity(Map<String, Object?> row) {
+    return Contact(
+      id: row['id'] as String,
+      name: row['name'] as String?,
+      createdAtEpoch: row['createdAt'] as int,
+      blocked: row['blocked'] as bool,
+      lastUpdatedAtEpoch: row['lastUpdatedAt'] as int,
+      contactCard: ContactCard.decode(row['encodedCard'] as String),
+    );
   }
 
   static Future<Iterable<Contact>> getContacts() async {
     final database = await _db.getDb();
     final rows = await database.query('Contact');
-    return rows.map((row) => Contact.fromDatabase(row));
+    return rows.map((row) => _dbToEntity(row));
+  }
+
+  static Future<Contact?> getContactById(String id) async {
+    final database = await _db.getDb();
+    final rows = await database.query(
+      'Contact',
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+
+    final row = rows.firstOrNull;
+
+    return row != null ? _dbToEntity(row) : null;
   }
 
   static Future<bool> hasFingerprint(String fingerprint) async {
     final database = await _db.getDb();
     final rows = await database.query(
       'Contact',
-      where: 'fingerprint = ?',
+      where: 'encodedCard = ?',
       whereArgs: [fingerprint],
       limit: 1,
     );
@@ -34,36 +64,42 @@ class Contact {
     return rows.isNotEmpty;
   }
 
-  Future<Contact> insert() async {
-    if (_id == null) {
-      final database = await _db.getDb();
-      final insertedId = await database.insert('Contact', {
+  static Future<void> insert(ContactCard card, String name) async {
+    final database = await _db.getDb();
+    final epochTime = DateTime.now().millisecondsSinceEpoch;
+
+    await database.insert('Contact', {
+      'id': card.id,
+      'name': name,
+      'encodedCard': card.encode(),
+      'createdAt': epochTime,
+      'lastUpdatedAt': epochTime,
+      'blocked': false,
+    });
+  }
+
+  static Future<void> delete(String id) async {
+    final database = await _db.getDb();
+    database.delete('Contact', where: 'id = ?', whereArgs: [id]);
+  }
+
+  static Future<void> update(
+    String id,
+    String name,
+    String encodedCard,
+    bool blocked,
+  ) async {
+    final database = await _db.getDb();
+    database.update(
+      'Contact',
+      {
         'name': name,
-        'fingerprint': fingerprint,
-      });
-      _id = insertedId;
-    }
-
-    return this;
-  }
-
-  Future<void> delete() async {
-    if (_id != null) {
-      final database = await _db.getDb();
-      database.delete('Contact', where: 'id = ?', whereArgs: [_id]);
-      _id = null;
-    }
-  }
-
-  Future<void> update() async {
-    if (_id != null) {
-      final database = await _db.getDb();
-      database.update(
-        'Contact',
-        {'name': name, 'fingerprint': fingerprint},
-        where: 'id = ?',
-        whereArgs: [_id],
-      );
-    }
+        'encodedCard': encodedCard,
+        'lastUpdatedAt': DateTime.now().millisecondsSinceEpoch,
+        'blocked': blocked,
+      },
+      where: 'id = ?',
+      whereArgs: [id],
+    );
   }
 }

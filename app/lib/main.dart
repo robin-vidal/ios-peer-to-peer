@@ -1,10 +1,15 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:p2pchat/pages/chat/chat.dart';
 import 'package:p2pchat/pages/my_card/my_card.dart';
 import 'package:p2pchat/theme/ios27/ios27_theme.dart';
 import 'package:p2pchat/widgets/bottom_nav_bar.dart';
 import 'package:registry_client/registry_client.dart';
 import 'package:p2pchat/pages/splash_screen.dart';
+
+const String registryHost = "";
+const int registryPort = 0;
+const String pinnedSha256 = "";
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -38,7 +43,12 @@ class Home extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BottomNavBar(
-      homeWidget: MyHomePage(title: 'Home Page', identity: identity),
+      homeWidget: Chat(
+        registryHost: registryHost,
+        registryPort: registryPort,
+        pinnedSha256: pinnedSha256,
+        appIdentity: identity,
+      ),
       codeWidget: MyCard(188),
       settingsWidget: Text('Settings'),
     );
