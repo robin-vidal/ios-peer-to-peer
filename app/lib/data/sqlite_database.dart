@@ -7,7 +7,7 @@ const dbVersion = 1;
 class SqliteDatabase {
   void _onCreate(Database db, int version) async {
     await db.execute('''CREATE TABLE Contact (
-      id INTEGER PRIMARY KEY AUTOINCREMENT, 
+      id STRING PRIMARY KEY AUTOINCREMENT, 
       name STRING, 
       encodedCard STRING NOT NULL UNIQUE,
       blocked INTEGER NOT NULL,

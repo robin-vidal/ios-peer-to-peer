@@ -5,7 +5,7 @@ import '../sqlite_database.dart';
 class Contact {
   static final SqliteDatabase _db = SqliteDatabase();
 
-  final int id;
+  final String id;
   final String? name;
   final bool blocked;
   final int createdAtEpoch;
@@ -21,19 +21,35 @@ class Contact {
     required this.blocked,
   });
 
+  static Contact _dbToEntity(Map<String, Object?> row) {
+    return Contact(
+      id: row['id'] as String,
+      name: row['name'] as String?,
+      createdAtEpoch: row['createdAt'] as int,
+      blocked: row['blocked'] as bool,
+      lastUpdatedAtEpoch: row['lastUpdatedAt'] as int,
+      contactCard: ContactCard.decode(row['encodedCard'] as String),
+    );
+  }
+
   static Future<Iterable<Contact>> getContacts() async {
     final database = await _db.getDb();
     final rows = await database.query('Contact');
-    return rows.map(
-      (row) => Contact(
-        id: row['id'] as int,
-        name: row['name'] as String?,
-        createdAtEpoch: row['createdAt'] as int,
-        blocked: row['blocked'] as bool,
-        lastUpdatedAtEpoch: row['lastUpdatedAt'] as int,
-        contactCard: ContactCard.decode(row['encodedCard'] as String),
-      ),
+    return rows.map((row) => _dbToEntity(row));
+  }
+
+  static Future<Contact?> getContactById(String id) async {
+    final database = await _db.getDb();
+    final rows = await database.query(
+      'Contact',
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
     );
+
+    final row = rows.firstOrNull;
+
+    return row != null ? _dbToEntity(row) : null;
   }
 
   static Future<bool> hasFingerprint(String fingerprint) async {
@@ -53,6 +69,7 @@ class Contact {
     final epochTime = DateTime.now().millisecondsSinceEpoch;
 
     await database.insert('Contact', {
+      'id': card.id,
       'name': name,
       'encodedCard': card.encode(),
       'createdAt': epochTime,
@@ -61,13 +78,13 @@ class Contact {
     });
   }
 
-  static Future<void> delete(int id) async {
+  static Future<void> delete(String id) async {
     final database = await _db.getDb();
     database.delete('Contact', where: 'id = ?', whereArgs: [id]);
   }
 
   static Future<void> update(
-    int id,
+    String id,
     String name,
     String encodedCard,
     bool blocked,
