@@ -21,7 +21,7 @@ class MyCard extends StatefulWidget {
 }
 
 class _MyCardState extends State<MyCard> {
-  late final Future<Identity> _identity = createAppIdentity();
+  late final Future<Identity?> _identity = getAppIdentity();
 
   static final TextStyle _secondaryFootnote = IOS27Typography.footnote.copyWith(
     color: IOS27Colors.darkLabelSecondary,
@@ -79,7 +79,7 @@ class _MyCardState extends State<MyCard> {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<Identity>(
+    return FutureBuilder<Identity?>(
       future: _identity,
       builder: (context, snapshot) {
         final identity = snapshot.data;
