@@ -27,6 +27,7 @@ void main() {
       addTearDown(dispose);
       expect(
         () => PeerSession.open(
+          keys: fakeSessionKeys(),
           contactId: 'alice',
           role: PeerRole.dialer,
           connection: dialer,
@@ -41,6 +42,7 @@ void main() {
       addTearDown(dispose);
       final table = SessionTable()..reserve('alice');
       final session = PeerSession.open(
+        keys: fakeSessionKeys(),
         contactId: 'alice',
         role: PeerRole.dialer,
         connection: dialer,
@@ -53,11 +55,32 @@ void main() {
   });
 
   group('open session', () {
+    test('closing a session wipes its keys', () async {
+      final (dialer, _, dispose) = await connectedPair();
+      addTearDown(dispose);
+      final keys = fakeSessionKeys();
+      final session = PeerSession.open(
+        keys: keys,
+        contactId: 'alice',
+        role: PeerRole.dialer,
+        connection: dialer,
+        table: SessionTable()..reserve('alice'),
+      );
+      expect(session.keys, same(keys));
+
+      await session.close();
+
+      for (final bytes in [keys.sendKey, keys.receiveKey, keys.sessionId]) {
+        expect(bytes.every((byte) => byte == 0), isTrue);
+      }
+    });
+
     test('message and ack are delivered, keepalive is not', () async {
       final (dialer, listener, dispose) = await connectedPair();
       addTearDown(dispose);
       final table = SessionTable()..reserve('bob');
       final session = PeerSession.open(
+        keys: fakeSessionKeys(),
         contactId: 'bob',
         role: PeerRole.listener,
         connection: listener,
@@ -80,6 +103,7 @@ void main() {
       addTearDown(dispose);
       final table = SessionTable()..reserve('bob');
       final session = PeerSession.open(
+        keys: fakeSessionKeys(),
         contactId: 'bob',
         role: PeerRole.listener,
         connection: listener,
@@ -98,6 +122,7 @@ void main() {
       addTearDown(dispose);
       final table = SessionTable()..reserve('bob');
       final session = PeerSession.open(
+        keys: fakeSessionKeys(),
         contactId: 'bob',
         role: PeerRole.dialer,
         connection: dialer,
@@ -119,6 +144,7 @@ void main() {
       addTearDown(dispose);
       final table = SessionTable()..reserve('bob');
       final session = PeerSession.open(
+        keys: fakeSessionKeys(),
         contactId: 'bob',
         role: PeerRole.dialer,
         connection: dialer,
@@ -142,6 +168,7 @@ void main() {
       addTearDown(dispose);
       final table = SessionTable()..reserve('bob');
       final session = PeerSession.open(
+        keys: fakeSessionKeys(),
         contactId: 'bob',
         role: PeerRole.listener,
         connection: listener,
@@ -159,6 +186,7 @@ void main() {
       addTearDown(dispose);
       final table = SessionTable()..reserve('bob');
       final session = PeerSession.open(
+        keys: fakeSessionKeys(),
         contactId: 'bob',
         role: PeerRole.dialer,
         connection: dialer,
@@ -178,6 +206,7 @@ void main() {
       addTearDown(dispose);
       final table = SessionTable()..reserve('bob');
       final session = PeerSession.open(
+        keys: fakeSessionKeys(),
         contactId: 'bob',
         role: PeerRole.dialer,
         connection: dialer,
@@ -195,6 +224,7 @@ void main() {
       addTearDown(dispose);
       final table = SessionTable()..reserve('bob');
       final session = PeerSession.open(
+        keys: fakeSessionKeys(),
         contactId: 'bob',
         role: PeerRole.listener,
         connection: listener,
@@ -211,6 +241,7 @@ void main() {
       addTearDown(dispose);
       final table = SessionTable()..reserve('bob');
       final session = PeerSession.open(
+        keys: fakeSessionKeys(),
         contactId: 'bob',
         role: PeerRole.listener,
         connection: listener,

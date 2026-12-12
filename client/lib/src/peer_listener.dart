@@ -4,6 +4,7 @@ import 'dart:io';
 import 'exceptions.dart';
 import 'peer_session.dart';
 import 'peer_tls.dart';
+import 'session_handshake.dart';
 
 const int maxPendingHandshakes = 16;
 
@@ -95,9 +96,11 @@ class PeerListener {
     }
 
     final PeerSession session;
+    SessionKeys? keys;
     try {
-      final contactId =
+      final (contactId, derived) =
           await _handshake(connection, admit).timeout(_handshakeTimeout);
+      keys = derived;
       if (_closed || admitted == null || contactId != admitted) {
         throw const ProtocolException(
           'the handshake did not admit the contact it named',
@@ -106,10 +109,12 @@ class PeerListener {
       session = PeerSession.open(
         contactId: contactId,
         role: PeerRole.listener,
+        keys: derived,
         connection: connection,
         table: _sessions,
       );
     } on Object {
+      keys?.wipe();
       final reserved = admitted;
       if (reserved != null) {
         _sessions.cancelReservation(reserved);

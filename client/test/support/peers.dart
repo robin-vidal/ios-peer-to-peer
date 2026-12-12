@@ -1,8 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:registry_client/registry_client.dart';
+
+SessionKeys fakeSessionKeys() => SessionKeys(
+      sendKey: Uint8List(32)..fillRange(0, 32, 0xaa),
+      receiveKey: Uint8List(32)..fillRange(0, 32, 0xbb),
+      sessionId: Uint8List(16)..fillRange(0, 16, 0xcc),
+    );
 
 List<int> _idPayload(String id) => utf8.encode(id.padRight(36));
 
@@ -18,6 +25,7 @@ DialerHandshake fakeDialerHandshake(String ownId) {
     if (_idOf(reply) != contactId) {
       throw const ProtocolException('the listener is not the contact dialed');
     }
+    return fakeSessionKeys();
   };
 }
 
@@ -32,7 +40,7 @@ ListenerHandshake fakeListenerHandshake(String ownId) {
       throw const ProtocolException('refused');
     }
     await connection.send(FrameType.handshake, _idPayload(ownId));
-    return contactId;
+    return (contactId, fakeSessionKeys());
   };
 }
 

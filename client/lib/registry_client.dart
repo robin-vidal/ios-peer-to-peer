@@ -52,6 +52,7 @@ export 'src/peer_session.dart'
         handshakeTimeout,
         keepaliveInterval,
         peerSilenceTimeout;
+export 'src/session_handshake.dart' show SessionKeys;
 export 'src/peer_tls.dart'
     show FrameConnection, PeerCertificate, dialPeer, listenForPeers;
 export 'src/registry_client.dart' show RegistryClient, authDomain;
