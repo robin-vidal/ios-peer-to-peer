@@ -1,5 +1,6 @@
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:p2pchat/pages/key_creation.dart';
 import 'package:p2pchat/theme/ios27/ios27_colors.dart';
 import 'package:p2pchat/theme/ios27/ios27_typography.dart';
 import 'package:p2pchat/widgets/buttons/primary_button.dart';
@@ -13,14 +14,16 @@ const Color _sentFill = Color(0xFF0071E3);
 const Color _neverFill = Color(0xFF636366);
 
 class YourData extends StatelessWidget {
-  const YourData({required this.onConsentGiven, super.key});
+  const YourData({super.key});
 
-  final void Function() onConsentGiven;
-
-  Future<void> _onAgree() async {
+  Future<void> _onAgree(BuildContext context) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(consentSharedKey, true);
-    onConsentGiven();
+    if (!context.mounted) {
+      return;
+    }
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (context) => const KeyCreation()));
   }
 
   Widget _buildInfoItem(
@@ -167,7 +170,9 @@ class YourData extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: PrimaryButton(
-                onPressed: _onAgree,
+                onPressed: () {
+                  _onAgree(context);
+                },
                 child: const Text('Agree and Continue'),
               ),
             ),
