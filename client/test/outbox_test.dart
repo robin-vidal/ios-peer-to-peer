@@ -1,8 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:registry_client/registry_client.dart';
 import 'package:test/test.dart';
+
+final Uint8List testStorageKey = Uint8List.fromList(List<int>.filled(32, 7));
 
 const String bob =
     'bb00000000000000000000000000000000000000000000000000000000000000';
@@ -145,6 +148,61 @@ void main() {
       await file.writeAsString('{');
       expect(
         Outbox.open(store: FileOutboxStore(file)),
+        throwsA(isA<ProtocolException>()),
+      );
+    });
+  });
+
+  group('encrypted persistence', () {
+    late Directory directory;
+
+    setUpAll(() async {
+      directory = await Directory.systemTemp.createTemp('outbox-encrypted');
+    });
+
+    tearDownAll(() => directory.delete(recursive: true));
+
+    EncryptedFileOutboxStore storeAt(String name) => EncryptedFileOutboxStore(
+          file: File('${directory.path}/$name/outbox.json'),
+          key: testStorageKey,
+        );
+
+    test('queued messages survive a restart, encrypted at rest', () async {
+      final file = storeAt('restart');
+      final outbox = await filledOutbox(file, 3);
+      await outbox.markSent(outbox.entries.first);
+
+      final onDisk = await File(
+        '${directory.path}/restart/outbox.json',
+      ).readAsString();
+      final envelope = jsonDecode(onDisk) as Map<String, dynamic>;
+      expect(envelope.keys.toSet(), {'version', 'nonce', 'ciphertext'});
+      expect(onDisk, isNot(contains('queuedAt')));
+
+      final reopened = await Outbox.open(store: storeAt('restart'));
+      expect(reopened.length, 3);
+      expect(reopened.entries.first.payload, [1]);
+      expect(reopened.entries.first.state, OutboxState.sent);
+    });
+
+    test('the wrong key cannot read a stored outbox', () async {
+      await filledOutbox(storeAt('wrongkey'), 1);
+      final wrongKey = Uint8List.fromList(List<int>.filled(32, 9));
+      final reopened = EncryptedFileOutboxStore(
+        file: File('${directory.path}/wrongkey/outbox.json'),
+        key: wrongKey,
+      );
+      expect(reopened.load(), throwsA(isA<Exception>()));
+    });
+
+    test('a plaintext file is refused, not parsed as ciphertext', () async {
+      final file = File('${directory.path}/plaintext/outbox.json');
+      await file.parent.create(recursive: true);
+      await file.writeAsString(
+        jsonEncode({'version': 1, 'entries': <Object>[]}),
+      );
+      expect(
+        EncryptedFileOutboxStore(file: file, key: testStorageKey).load(),
         throwsA(isA<ProtocolException>()),
       );
     });
