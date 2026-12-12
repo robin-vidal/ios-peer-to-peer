@@ -41,6 +41,8 @@ export 'src/identity.dart' show Identity, IdentityDigestSigner;
 export 'src/local_address.dart' show localPeerAddress, pickLocalAddress;
 export 'src/peer_address.dart' show PeerAddress, SignedPeerAddress;
 export 'src/peer_dialer.dart' show AddressLookup, PeerDialer, ReconnectPolicy;
+export 'src/peer_handshake.dart'
+    show ContactLookup, dialerHandshake, listenerHandshake;
 export 'src/peer_listener.dart' show PeerListener, maxPendingHandshakes;
 export 'src/peer_session.dart'
     show
