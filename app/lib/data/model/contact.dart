@@ -5,6 +5,7 @@ import '../sqlite_database.dart';
 class Contact {
   static final SqliteDatabase _db = SqliteDatabase();
 
+  final int id;
   final String? name;
   final bool blocked;
   final int createdAtEpoch;
@@ -12,6 +13,7 @@ class Contact {
   final ContactCard contactCard;
 
   new({
+    required this.id,
     required this.name,
     required this.contactCard,
     required this.createdAtEpoch,
@@ -24,6 +26,7 @@ class Contact {
     final rows = await database.query('Contact');
     return rows.map(
       (row) => Contact(
+        id: row['id'] as int,
         name: row['name'] as String?,
         createdAtEpoch: row['createdAt'] as int,
         blocked: row['blocked'] as bool,

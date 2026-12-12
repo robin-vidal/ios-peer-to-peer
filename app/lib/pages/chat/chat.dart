@@ -1,36 +1,56 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:p2pchat/data/model/contact.dart';
+import 'package:p2pchat/pages/chat/chat_view_model.dart';
+import 'package:p2pchat/pages/chat/contact_edit.dart';
 import 'package:p2pchat/pages/scan/scan.dart';
 import 'package:p2pchat/theme/ios27/ios27_colors.dart';
 import 'package:p2pchat/theme/ios27/ios27_typography.dart';
 import 'package:p2pchat/widgets/avatar.dart';
+import 'package:registry_client/registry_client.dart';
 
 class Chat extends StatefulWidget {
   const Chat({
     super.key,
-    required this.connectedToRegistry,
-    required this.registry,
+    required this.registryHost,
+    required this.registryPort,
+    required this.pinnedSha256,
+    required this.appIdentity,
   });
 
-  final bool connectedToRegistry;
-  final String registry;
+  final String registryHost;
+  final int registryPort;
+  final String pinnedSha256;
+  final Identity appIdentity;
 
   @override
   State<StatefulWidget> createState() => _ChatState();
 }
 
 class _ChatState extends State<Chat> {
+  late final ChatViewModel chatViewModel;
+
   bool _isEdit = false;
   String _filter = "";
 
   List<Contact> _contacts = [];
 
-  Future<void> _setUp() async {
+  Future<void> _fetchContacts() async {
     final contacts = await Contact.getContacts();
     setState(() {
       _contacts = contacts.toList();
     });
+  }
+
+  Future<void> _setUp() async {
+    chatViewModel = ChatViewModel(
+      registryHost: widget.registryHost,
+      registryPort: widget.registryPort,
+      pinnedSha256: widget.pinnedSha256,
+      appIdentity: widget.appIdentity,
+    );
+
+    _fetchContacts();
   }
 
   @override
@@ -45,7 +65,7 @@ class _ChatState extends State<Chat> {
   }
 
   Widget _registryStatus() {
-    final circle = widget.connectedToRegistry
+    final circle = chatViewModel.isConnected
         ? Container(
             width: 8,
             height: 8,
@@ -69,9 +89,9 @@ class _ChatState extends State<Chat> {
       children: [
         circle,
         Text(
-          widget.connectedToRegistry
-              ? "Connected to ${widget.registry}"
-              : "Disconnected to ${widget.registry}",
+          chatViewModel.isConnected
+              ? "Connected to ${widget.registryHost}"
+              : "Disconnected to ${widget.registryHost}",
         ),
       ],
     );
@@ -161,10 +181,39 @@ class _ChatState extends State<Chat> {
           ListView.separated(
             itemBuilder: (context, i) {
               final contact = showedContacts[i];
-              return _ContactRow(
-                contact: contact,
-                notifyNumber: 0,
-                key: ValueKey(contact.contactCard.shortFingerprint),
+              return GestureDetector(
+                onTap: () {
+                  final navigator = Navigator.of(context);
+                  if (_isEdit) {
+                    navigator.push(
+                      MaterialPageRoute(
+                        builder: (_) => ContactEdit(
+                          contact: contact,
+                          isOnline: false,
+                          onRescanClick: () {
+                            navigator
+                              ..pop()
+                              ..push(
+                                MaterialPageRoute(
+                                  builder: (_) => Scan(toUpdate: contact),
+                                ),
+                              );
+                          },
+                          onDeleteClick: () async {
+                            navigator.pop();
+                            await Contact.delete(contact.id);
+                            _fetchContacts();
+                          },
+                        ),
+                      ),
+                    );
+                  } else {}
+                },
+                child: _ContactRow(
+                  contact: contact,
+                  notifyNumber: 0,
+                  key: ValueKey(contact.contactCard.shortFingerprint),
+                ),
               );
             },
             separatorBuilder: (_, _) {
