@@ -80,7 +80,7 @@ jobs:
         if: needs.changes.outputs.go != 'true'
         run: .github/scripts/empty-sarif.sh "Golang security checks by gosec" gosec.sarif
       - if: needs.changes.outputs.go != 'true'
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
         with:
           sarif_file: gosec.sarif
           category: gosec
@@ -88,7 +88,7 @@ jobs:
         if: needs.changes.outputs.go != 'true'
         run: .github/scripts/empty-sarif.sh "govulncheck" govulncheck.sarif
       - if: needs.changes.outputs.go != 'true'
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
         with:
           sarif_file: govulncheck.sarif
           category: govulncheck
@@ -96,7 +96,7 @@ jobs:
         if: needs.changes.outputs.go != 'true'
         run: .github/scripts/empty-sarif.sh "Staticcheck" staticcheck.sarif
       - if: needs.changes.outputs.go != 'true'
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
         with:
           sarif_file: staticcheck.sarif
           category: staticcheck
@@ -104,7 +104,7 @@ jobs:
         if: needs.changes.outputs.semgrep != 'true'
         run: .github/scripts/empty-sarif.sh "Semgrep OSS" semgrep-dart.sarif
       - if: needs.changes.outputs.semgrep != 'true'
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
         with:
           sarif_file: semgrep-dart.sarif
           category: semgrep-dart
@@ -112,7 +112,7 @@ jobs:
         if: needs.changes.outputs.osv != 'true'
         run: .github/scripts/empty-sarif.sh "osv-scanner" osv-scanner.sarif
       - if: needs.changes.outputs.osv != 'true'
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
         with:
           sarif_file: osv-scanner.sarif
           category: osv-scanner
@@ -120,7 +120,7 @@ jobs:
         if: needs.changes.outputs.ci != 'true'
         run: .github/scripts/empty-sarif.sh "actionlint" actionlint.sarif
       - if: needs.changes.outputs.ci != 'true'
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
         with:
           sarif_file: actionlint.sarif
           category: actionlint
@@ -128,7 +128,7 @@ jobs:
         if: needs.changes.outputs.ci != 'true' && needs.changes.outputs.shell != 'true'
         run: .github/scripts/empty-sarif.sh "shellcheck" shellcheck.sarif
       - if: needs.changes.outputs.ci != 'true' && needs.changes.outputs.shell != 'true'
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
         with:
           sarif_file: shellcheck.sarif
           category: shellcheck
@@ -136,7 +136,7 @@ jobs:
         if: needs.changes.outputs.swift != 'true'
         run: .github/scripts/empty-sarif.sh "CodeQL" codeql-swift.sarif
       - if: needs.changes.outputs.swift != 'true'
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
         with:
           sarif_file: codeql-swift.sarif
           category: codeql-swift
@@ -170,7 +170,7 @@ jobs:
         run: .github/scripts/sarif-prefix.sh registry-server/ gosec.sarif
       - name: Gate
         run: .github/scripts/sarif-gate.sh gosec.sarif
-      - uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
         with:
           sarif_file: gosec.sarif
           category: gosec
@@ -199,7 +199,7 @@ jobs:
         run: .github/scripts/sarif-prefix.sh registry-server/ govulncheck.sarif
       - name: Gate
         run: .github/scripts/sarif-gate.sh govulncheck.sarif
-      - uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
         with:
           sarif_file: govulncheck.sarif
           category: govulncheck
@@ -242,7 +242,7 @@ jobs:
         run: .github/scripts/sarif-prefix.sh registry-server/ staticcheck.sarif
       - name: Gate
         run: .github/scripts/sarif-gate.sh staticcheck.sarif
-      - uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
         with:
           sarif_file: staticcheck.sarif
           category: staticcheck
@@ -277,7 +277,7 @@ jobs:
           done
       - name: Gate
         run: .github/scripts/sarif-gate.sh semgrep.sarif
-      - uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
         with:
           sarif_file: semgrep.sarif
           category: semgrep-dart
@@ -339,7 +339,7 @@ jobs:
           esac
       - name: Gate
         run: .github/scripts/sarif-gate.sh osv-scanner.sarif
-      - uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
         with:
           sarif_file: osv-scanner.sarif
           category: osv-scanner
@@ -382,7 +382,7 @@ jobs:
           .github/scripts/sarif-from-json.sh actionlint actionlint.json actionlint.sarif
       - name: Gate
         run: .github/scripts/sarif-gate.sh actionlint.sarif
-      - uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
         with:
           sarif_file: actionlint.sarif
           category: actionlint
@@ -426,7 +426,7 @@ jobs:
           .github/scripts/sarif-from-json.sh shellcheck shellcheck.json shellcheck.sarif
       - name: Gate
         run: .github/scripts/sarif-gate.sh shellcheck.sarif
-      - uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
         with:
           sarif_file: shellcheck.sarif
           category: shellcheck
@@ -457,7 +457,7 @@ jobs:
             --report-format sarif --report-path gitleaks.sarif .
       - name: Gate
         run: .github/scripts/sarif-gate.sh gitleaks.sarif
-      - uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
         with:
           sarif_file: gitleaks.sarif
           category: gitleaks
@@ -510,7 +510,7 @@ jobs:
         with:
           channel: stable
           flutter-version: 3.50.0
-      - uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934
         with:
           languages: swift
           build-mode: manual
@@ -524,7 +524,7 @@ jobs:
           flutter build ios --debug --no-codesign --config-only
           xcodebuild -quiet -workspace ios/Runner.xcworkspace -scheme Runner -configuration Debug \
             -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
-      - uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934
         with:
           category: codeql-swift
           upload: never
@@ -536,7 +536,7 @@ jobs:
           for sarif in "$@"; do
             .github/scripts/sarif-gate.sh "$sarif"
           done
-      - uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
         with:
           sarif_file: codeql
           category: codeql-swift
