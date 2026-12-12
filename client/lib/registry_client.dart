@@ -29,7 +29,14 @@ export 'src/conversation_ledger.dart'
         maxHeldMessages;
 export 'src/encrypted_store.dart' show EncryptedBlobCodec;
 export 'src/exceptions.dart';
-export 'src/crypto.dart' show publicKeyLength, scalarLength, signatureLength;
+export 'src/crypto.dart'
+    show
+        publicKeyLength,
+        scalarLength,
+        signatureLength,
+        aesGcmSeal,
+        aesGcmOpen,
+        gcmNonceLength;
 export 'src/frame.dart'
     show
         Frame,
@@ -72,4 +79,3 @@ export 'src/outbox.dart'
         maxOutboxEntries;
 export 'src/outbox_flusher.dart'
     show OutboxFlusher, OutboxSender, PollPolicy, PresenceCheck;
-   

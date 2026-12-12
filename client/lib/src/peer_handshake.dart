@@ -161,7 +161,7 @@ Future<ContactCard> _knownCard(ContactLookup lookup, String contactId) async {
   if (card == null) {
     throw const ProtocolException('the peer is not a known contact');
   }
-  final derived = await Identity.deriveId(
+  final derived = Identity.deriveId(
     signingPublicKey: card.signingPublicKey,
     agreementPublicKey: card.agreementPublicKey,
   );
