@@ -1,10 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:p2pchat/data/model/chat_message_model.dart';
-import 'package:p2pchat/data/model/contact.dart';
 import 'package:p2pchat/data/sqlite_database.dart';
 import 'package:p2pchat/pages/chat/chat.dart';
 import 'package:p2pchat/pages/my_card/my_card.dart';
@@ -20,7 +17,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  dotenv.load(fileName: "assets/.env");
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   runApp(const MyApp());
 }
@@ -75,10 +71,11 @@ class Home extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final registryHost = dotenv.env['REGISTRY_HOST'] ?? '0.0.0.0';
-    final registryPort = dotenv.env['REGISTRY_PORT'] ?? '9000';
-    final registryPineedCertificat =
-        dotenv.env['REGISTRY_PINNED_CERIFICAT'] ?? '';
+    final registryHost = String.fromEnvironment("REGISTRY_HOST");
+    final registryPort = String.fromEnvironment("REGISTRY_PORT");
+    final registryPineedCertificat = String.fromEnvironment(
+      "REGISTRY_PINNED_CERIFICAT",
+    );
 
     return BottomNavBar(
       homeWidget: Chat(
