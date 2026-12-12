@@ -105,6 +105,28 @@ class SecureEnclaveSigning {
     await _invoke('deleteIdentity');
   }
 
+  Future<Uint8List> getOrCreateStorageKey() async {
+    final key = await _invoke('getOrCreateStorageKey');
+    if (key is! Uint8List && key is! List<int>) {
+      throw const SecureEnclaveSigningException(
+        'invalid-storage-key',
+        'The native plugin returned no storage key.',
+      );
+    }
+    final bytes = Uint8List.fromList(key as List<int>);
+    if (bytes.length != 32) {
+      throw SecureEnclaveSigningException(
+        'invalid-storage-key',
+        'The storage key must be exactly 32 bytes, got ${bytes.length}.',
+      );
+    }
+    return bytes;
+  }
+
+  Future<void> excludeFromBackup(String path) async {
+    await _invoke('excludeFromBackup', path);
+  }
+
   Future<Object?> _invoke(String method, [Object? arguments]) async {
     try {
       return await _channel.invokeMethod<Object?>(method, arguments);

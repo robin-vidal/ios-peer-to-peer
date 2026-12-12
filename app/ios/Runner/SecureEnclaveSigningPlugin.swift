@@ -9,7 +9,9 @@ final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
   private static let signingKeychainAccount = "long-term-p256-signing-key"
   private static let agreementKeychainAccount = "long-term-p256-agreement-key"
   private static let identityBaselineKeychainAccount = "long-term-p256-identity-baseline"
+  private static let storageKeychainAccount = "local-store-aes-256-key"
   private static let keychainService = "fr.epita.p2pchat.signing"
+  private static let storageKeyLength = 32
 
   private static let context = LAContext()
 
@@ -41,6 +43,10 @@ final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
       signDigest(call.arguments, result: result)
     case "deleteIdentity":
       deleteIdentity(result: result)
+    case "getOrCreateStorageKey":
+      getOrCreateStorageKey(result: result)
+    case "excludeFromBackup":
+      excludeFromBackup(call.arguments, result: result)
     default:
       result(FlutterMethodNotImplemented)
     }
@@ -214,6 +220,54 @@ final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
         "baselineStatus": baselineStatus,
       ]
     ))
+  }
+
+  private func getOrCreateStorageKey(result: @escaping FlutterResult) {
+    do {
+      if let existing = try loadValue(account: Self.storageKeychainAccount) {
+        result(FlutterStandardTypedData(bytes: existing))
+        return
+      }
+      var generated = Data(count: Self.storageKeyLength)
+      let randomStatus = generated.withUnsafeMutableBytes { pointer in
+        SecRandomCopyBytes(kSecRandomDefault, Self.storageKeyLength, pointer.baseAddress!)
+      }
+      guard randomStatus == errSecSuccess else {
+        throw SigningPluginError.keychainStatus(randomStatus)
+      }
+      try storeValue(generated, account: Self.storageKeychainAccount)
+      result(FlutterStandardTypedData(bytes: generated))
+    } catch {
+      result(FlutterError(
+        code: "storage-key-failed",
+        message: "The local storage key could not be created or loaded.",
+        details: String(describing: error)
+      ))
+    }
+  }
+
+  private func excludeFromBackup(_ arguments: Any?, result: @escaping FlutterResult) {
+    guard let path = arguments as? String else {
+      result(FlutterError(
+        code: "invalid-path",
+        message: "The path must be a string.",
+        details: nil
+      ))
+      return
+    }
+    do {
+      var url = URL(fileURLWithPath: path)
+      var values = URLResourceValues()
+      values.isExcludedFromBackup = true
+      try url.setResourceValues(values)
+      result(true)
+    } catch {
+      result(FlutterError(
+        code: "exclude-from-backup-failed",
+        message: "The path could not be excluded from backup.",
+        details: String(describing: error)
+      ))
+    }
   }
 
   private func deleteStoredValue(account: String) -> OSStatus {

@@ -196,5 +196,74 @@ void main() {
         ),
       );
     });
+
+    test('getOrCreateStorageKey accepts a 32-byte key', () async {
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(messengerChannel, (call) async {
+        expect(call.method, 'getOrCreateStorageKey');
+        return Uint8List.fromList(List<int>.filled(32, 7));
+      });
+
+      final key = await SecureEnclaveSigning().getOrCreateStorageKey();
+      expect(key, hasLength(32));
+    });
+
+    test('getOrCreateStorageKey rejects a malformed key', () async {
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+        messengerChannel,
+        (call) async => Uint8List.fromList(List<int>.filled(16, 7)),
+      );
+
+      await expectLater(
+        SecureEnclaveSigning().getOrCreateStorageKey(),
+        throwsA(
+          isA<SecureEnclaveSigningException>().having(
+            (error) => error.code,
+            'code',
+            'invalid-storage-key',
+          ),
+        ),
+      );
+    });
+
+    test('excludeFromBackup calls the channel with the given path', () async {
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      String? receivedPath;
+      messenger.setMockMethodCallHandler(messengerChannel, (call) async {
+        expect(call.method, 'excludeFromBackup');
+        receivedPath = call.arguments as String;
+        return true;
+      });
+
+      await SecureEnclaveSigning().excludeFromBackup('/tmp/store.json');
+      expect(receivedPath, '/tmp/store.json');
+    });
+
+    test('excludeFromBackup surfaces a native failure', () async {
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+        messengerChannel,
+        (call) async => throw PlatformException(
+          code: 'exclude-from-backup-failed',
+          message: 'could not set the flag',
+        ),
+      );
+
+      await expectLater(
+        SecureEnclaveSigning().excludeFromBackup('/tmp/store.json'),
+        throwsA(
+          isA<SecureEnclaveSigningException>().having(
+            (error) => error.code,
+            'code',
+            'exclude-from-backup-failed',
+          ),
+        ),
+      );
+    });
   });
 }
