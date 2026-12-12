@@ -50,7 +50,8 @@ class _ChatState extends State<Chat> {
       appIdentity: widget.appIdentity,
     );
 
-    _fetchContacts();
+    await Future.wait([_fetchContacts(), chatViewModel.connect()]);
+    chatViewModel.publishAndFetchAddresses(_contacts);
   }
 
   @override
