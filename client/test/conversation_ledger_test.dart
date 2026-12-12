@@ -5,6 +5,8 @@ import 'dart:typed_data';
 import 'package:registry_client/registry_client.dart';
 import 'package:test/test.dart';
 
+final Uint8List testStorageKey = Uint8List.fromList(List<int>.filled(32, 7));
+
 Future<OutgoingMessage> fromAlice(Identity alice, Identity bob, int seq) =>
     composeMessage(
       author: alice,
@@ -259,6 +261,82 @@ void main() {
 
       expect(
         bobLedger(FileLedgerStore(Directory(path))),
+        throwsA(isA<ProtocolException>()),
+      );
+    });
+  });
+
+  group('encrypted persistence', () {
+    late Directory directory;
+
+    setUpAll(() async {
+      directory = await Directory.systemTemp.createTemp('ledger-encrypted');
+    });
+
+    tearDownAll(() => directory.delete(recursive: true));
+
+    test('counters survive a restart, encrypted at rest', () async {
+      final path = '${directory.path}/restart';
+      final store =
+          EncryptedFileLedgerStore(Directory(path), key: testStorageKey);
+      final aliceLedger = await ConversationLedger.open(
+        self: alice,
+        contact: bob.card,
+        store: store,
+      );
+      await aliceLedger.compose(utf8.encode('one'));
+      await aliceLedger.compose(utf8.encode('two'));
+
+      final onDisk = await File(
+        '$path/${aliceLedger.conversationId}.json',
+      ).readAsString();
+      final envelope = jsonDecode(onDisk) as Map<String, dynamic>;
+      expect(envelope.keys.toSet(), {'version', 'nonce', 'ciphertext'});
+      expect(onDisk, isNot(contains('nextSend')));
+
+      final reopened = await ConversationLedger.open(
+        self: alice,
+        contact: bob.card,
+        store: EncryptedFileLedgerStore(Directory(path), key: testStorageKey),
+      );
+      expect(reopened.nextSendSeq, 3);
+      expect(reopened.unacked, hasLength(2));
+    });
+
+    test('the wrong key cannot read a stored ledger', () async {
+      final path = '${directory.path}/wrongkey';
+      final ledger = await bobLedger(
+        EncryptedFileLedgerStore(Directory(path), key: testStorageKey),
+      );
+      await ledger.receive((await fromAlice(alice, bob, 1)).payload);
+
+      final wrongKey = Uint8List.fromList(List<int>.filled(32, 9));
+      expect(
+        bobLedger(EncryptedFileLedgerStore(Directory(path), key: wrongKey)),
+        throwsA(isA<Exception>()),
+      );
+    });
+
+    test('a plaintext file is refused, not parsed as ciphertext', () async {
+      final path = '${directory.path}/plaintext';
+      final ledger = await bobLedger(
+        EncryptedFileLedgerStore(Directory(path), key: testStorageKey),
+      );
+      await ledger.receive((await fromAlice(alice, bob, 1)).payload);
+      final file = File('$path/${ledger.conversationId}.json');
+      await file.writeAsString(
+        jsonEncode({
+          'version': 1,
+          'conversation': ledger.conversationId,
+          'nextSend': 1,
+          'nextExpected': 1,
+          'known': <String>[],
+          'unacked': <String>[],
+        }),
+      );
+
+      expect(
+        bobLedger(EncryptedFileLedgerStore(Directory(path), key: testStorageKey)),
         throwsA(isA<ProtocolException>()),
       );
     });

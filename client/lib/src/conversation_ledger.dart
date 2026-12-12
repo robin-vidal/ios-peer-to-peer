@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'chat_message.dart';
 import 'codec.dart';
 import 'contact_card.dart';
+import 'encrypted_store.dart';
 import 'exceptions.dart';
 import 'identity.dart';
 
@@ -123,6 +124,57 @@ class FileLedgerStore implements LedgerStore {
     final file = _file(state.conversationId);
     final temporary = File('${file.path}.tmp');
     await temporary.writeAsString(jsonEncode(state.toJson()), flush: true);
+    await temporary.rename(file.path);
+  }
+}
+
+/// Encrypts each conversation's ledger file at rest with a caller-supplied
+/// AES-256 key.
+///
+/// The key's storage (Keychain, `ThisDeviceOnly`) and the file's backup
+/// exclusion are the caller's responsibility; this class only ensures the
+/// bytes written to disk are never the plaintext JSON. Each conversation's
+/// ciphertext is bound to its own `conversationId`, so a file cannot be
+/// substituted for another conversation's.
+class EncryptedFileLedgerStore implements LedgerStore {
+  EncryptedFileLedgerStore(this.directory, {required this.key});
+
+  final Directory directory;
+  final Uint8List key;
+
+  File _file(String conversationId) =>
+      File('${directory.path}/$conversationId.json');
+
+  EncryptedBlobCodec _codecFor(String conversationId) => EncryptedBlobCodec(
+        key: key,
+        context: utf8.encode(conversationId),
+      );
+
+  @override
+  Future<LedgerState?> load(String conversationId) async {
+    final file = _file(conversationId);
+    if (!await file.exists()) {
+      return null;
+    }
+    final opened = _codecFor(conversationId).open(await file.readAsString());
+    final Object? json;
+    try {
+      json = jsonDecode(opened);
+    } on FormatException {
+      throw const ProtocolException('corrupt ledger state');
+    }
+    return LedgerState.fromJson(json, conversationId);
+  }
+
+  @override
+  Future<void> save(LedgerState state) async {
+    await directory.create(recursive: true);
+    final file = _file(state.conversationId);
+    final temporary = File('${file.path}.tmp');
+    final sealed = _codecFor(
+      state.conversationId,
+    ).seal(jsonEncode(state.toJson()));
+    await temporary.writeAsString(sealed, flush: true);
     await temporary.rename(file.path);
   }
 }

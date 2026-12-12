@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'codec.dart';
+import 'encrypted_store.dart';
 import 'exceptions.dart';
 
 const int maxOutboxEntries = 256;
@@ -132,6 +133,38 @@ class FileOutboxStore implements OutboxStore {
     await file.parent.create(recursive: true);
     final temporary = File('${file.path}.tmp');
     await temporary.writeAsString(_encode(entries), flush: true);
+    await temporary.rename(file.path);
+  }
+}
+
+/// Encrypts the outbox file at rest with a caller-supplied AES-256 key.
+///
+/// The key's storage (Keychain, `ThisDeviceOnly`) and the file's backup
+/// exclusion are the caller's responsibility; this class only ensures the
+/// bytes written to [file] are never the plaintext JSON.
+class EncryptedFileOutboxStore implements OutboxStore {
+  EncryptedFileOutboxStore({required this.file, required Uint8List key})
+      : _codec = EncryptedBlobCodec(key: key, context: utf8.encode('outbox'));
+
+  final File file;
+  final EncryptedBlobCodec _codec;
+
+  @override
+  Future<List<OutboxEntry>> load() async {
+    if (!await file.exists()) {
+      return [];
+    }
+    return _decode(_codec.open(await file.readAsString()));
+  }
+
+  @override
+  Future<void> save(List<OutboxEntry> entries) async {
+    await file.parent.create(recursive: true);
+    final temporary = File('${file.path}.tmp');
+    await temporary.writeAsString(
+      _codec.seal(_encode(entries)),
+      flush: true,
+    );
     await temporary.rename(file.path);
   }
 }

@@ -19,6 +19,7 @@ export 'src/contact_card.dart' show ContactCard;
 export 'src/conversation_ledger.dart'
     show
         ConversationLedger,
+        EncryptedFileLedgerStore,
         FileLedgerStore,
         LedgerState,
         LedgerStore,
@@ -26,6 +27,7 @@ export 'src/conversation_ledger.dart'
         ReceiveOutcome,
         ReceiveResult,
         maxHeldMessages;
+export 'src/encrypted_store.dart' show EncryptedBlobCodec;
 export 'src/exceptions.dart';
 export 'src/crypto.dart' show publicKeyLength, scalarLength, signatureLength;
 export 'src/frame.dart'
@@ -57,6 +59,7 @@ export 'src/peer_tls.dart'
 export 'src/registry_client.dart' show RegistryClient, authDomain;
 export 'src/outbox.dart'
     show
+        EncryptedFileOutboxStore,
         FileOutboxStore,
         MemoryOutboxStore,
         Outbox,
