@@ -172,7 +172,7 @@ void main() {
       handshake: (connection, admit) async {
         admit('alice');
         await Completer<void>().future;
-        return ('alice', fakeSessionKeys());
+        return ('alice', fakeListenerSessionKeys());
       },
     );
 
@@ -189,7 +189,7 @@ void main() {
   test('a handshake that names a contact it did not admit is refused',
       () async {
     final bobSessions = SessionTable();
-    final refusedKeys = fakeSessionKeys();
+    final refusedKeys = fakeListenerSessionKeys();
     final opened = <PeerSession>[];
     final listener = await startBob(
       bobSessions,

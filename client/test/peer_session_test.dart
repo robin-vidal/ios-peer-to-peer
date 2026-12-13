@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:registry_client/registry_client.dart';
 import 'package:test/test.dart';
@@ -27,7 +28,7 @@ void main() {
       addTearDown(dispose);
       expect(
         () => PeerSession.open(
-          keys: fakeSessionKeys(),
+          keys: fakeDialerSessionKeys(),
           contactId: 'alice',
           role: PeerRole.dialer,
           connection: dialer,
@@ -42,7 +43,7 @@ void main() {
       addTearDown(dispose);
       final table = SessionTable()..reserve('alice');
       final session = PeerSession.open(
-        keys: fakeSessionKeys(),
+        keys: fakeDialerSessionKeys(),
         contactId: 'alice',
         role: PeerRole.dialer,
         connection: dialer,
@@ -58,7 +59,7 @@ void main() {
     test('closing a session wipes its keys', () async {
       final (dialer, _, dispose) = await connectedPair();
       addTearDown(dispose);
-      final keys = fakeSessionKeys();
+      final keys = fakeDialerSessionKeys();
       final session = PeerSession.open(
         keys: keys,
         contactId: 'alice',
@@ -76,23 +77,32 @@ void main() {
     });
 
     test('message and ack are delivered, keepalive is not', () async {
-      final (dialer, listener, dispose) = await connectedPair();
+      final (dialerConnection, listenerConnection, dispose) =
+          await connectedPair();
       addTearDown(dispose);
+      final dialerSession = PeerSession.open(
+        keys: fakeDialerSessionKeys(),
+        contactId: 'bob',
+        role: PeerRole.dialer,
+        connection: dialerConnection,
+        table: SessionTable()..reserve('bob'),
+      );
+      addTearDown(dialerSession.close);
       final table = SessionTable()..reserve('bob');
       final session = PeerSession.open(
-        keys: fakeSessionKeys(),
+        keys: fakeListenerSessionKeys(),
         contactId: 'bob',
         role: PeerRole.listener,
-        connection: listener,
+        connection: listenerConnection,
         table: table,
       );
       addTearDown(session.close);
       final received = <FrameType>[];
       session.frames.listen((frame) => received.add(frame.type));
 
-      await dialer.send(FrameType.keepalive, const <int>[]);
-      await dialer.send(FrameType.message, List<int>.filled(92, 1));
-      await dialer.send(FrameType.ack, List<int>.filled(92, 2));
+      await dialerConnection.send(FrameType.keepalive, const <int>[]);
+      await dialerSession.send(FrameType.message, List<int>.filled(92, 1));
+      await dialerSession.send(FrameType.ack, List<int>.filled(92, 2));
 
       await eventually(() => received.length == 2);
       expect(received, [FrameType.message, FrameType.ack]);
@@ -103,7 +113,7 @@ void main() {
       addTearDown(dispose);
       final table = SessionTable()..reserve('bob');
       final session = PeerSession.open(
-        keys: fakeSessionKeys(),
+        keys: fakeListenerSessionKeys(),
         contactId: 'bob',
         role: PeerRole.listener,
         connection: listener,
@@ -122,7 +132,7 @@ void main() {
       addTearDown(dispose);
       final table = SessionTable()..reserve('bob');
       final session = PeerSession.open(
-        keys: fakeSessionKeys(),
+        keys: fakeDialerSessionKeys(),
         contactId: 'bob',
         role: PeerRole.dialer,
         connection: dialer,
@@ -144,22 +154,32 @@ void main() {
       addTearDown(dispose);
       final table = SessionTable()..reserve('bob');
       final session = PeerSession.open(
-        keys: fakeSessionKeys(),
+        keys: fakeDialerSessionKeys(),
         contactId: 'bob',
         role: PeerRole.dialer,
         connection: dialer,
         table: table,
       );
       addTearDown(session.close);
+      final listenerSession = PeerSession.open(
+        keys: fakeListenerSessionKeys(),
+        contactId: 'alice',
+        role: PeerRole.listener,
+        connection: listener,
+        table: SessionTable()..reserve('alice'),
+      );
+      addTearDown(listenerSession.close);
+      final received = <Frame>[];
+      listenerSession.frames.listen(received.add);
 
       await Future.wait([
         for (var i = 0; i < 20; i++)
           session.send(FrameType.message, List<int>.filled(92, i)),
       ]);
 
+      await eventually(() => received.length == 20);
       for (var i = 0; i < 20; i++) {
-        final frame = await listener.next();
-        expect(frame!.payload.first, i);
+        expect(received[i].payload.first, i);
       }
     });
 
@@ -168,7 +188,7 @@ void main() {
       addTearDown(dispose);
       final table = SessionTable()..reserve('bob');
       final session = PeerSession.open(
-        keys: fakeSessionKeys(),
+        keys: fakeListenerSessionKeys(),
         contactId: 'bob',
         role: PeerRole.listener,
         connection: listener,
@@ -186,7 +206,7 @@ void main() {
       addTearDown(dispose);
       final table = SessionTable()..reserve('bob');
       final session = PeerSession.open(
-        keys: fakeSessionKeys(),
+        keys: fakeDialerSessionKeys(),
         contactId: 'bob',
         role: PeerRole.dialer,
         connection: dialer,
@@ -206,7 +226,7 @@ void main() {
       addTearDown(dispose);
       final table = SessionTable()..reserve('bob');
       final session = PeerSession.open(
-        keys: fakeSessionKeys(),
+        keys: fakeDialerSessionKeys(),
         contactId: 'bob',
         role: PeerRole.dialer,
         connection: dialer,
@@ -224,7 +244,7 @@ void main() {
       addTearDown(dispose);
       final table = SessionTable()..reserve('bob');
       final session = PeerSession.open(
-        keys: fakeSessionKeys(),
+        keys: fakeListenerSessionKeys(),
         contactId: 'bob',
         role: PeerRole.listener,
         connection: listener,
@@ -241,7 +261,7 @@ void main() {
       addTearDown(dispose);
       final table = SessionTable()..reserve('bob');
       final session = PeerSession.open(
-        keys: fakeSessionKeys(),
+        keys: fakeListenerSessionKeys(),
         contactId: 'bob',
         role: PeerRole.listener,
         connection: listener,
@@ -255,6 +275,100 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 60));
       }
       expect(session.isClosed, isFalse);
+    });
+  });
+
+  group('frame sealing', () {
+    test('a sent frame on the wire is neither the plaintext nor its length',
+        () async {
+      final (dialer, listener, dispose) = await connectedPair();
+      addTearDown(dispose);
+      final session = PeerSession.open(
+        keys: fakeDialerSessionKeys(),
+        contactId: 'bob',
+        role: PeerRole.dialer,
+        connection: dialer,
+        table: SessionTable()..reserve('bob'),
+      );
+      addTearDown(session.close);
+
+      final plaintext = List<int>.filled(92, 0x41);
+      await session.send(FrameType.message, plaintext);
+      final sealed = (await listener.next())!;
+
+      expect(sealed.payload.length, plaintext.length + 16);
+      expect(sealed.payload.sublist(0, 92), isNot(plaintext));
+    });
+
+    test('a tampered frame is rejected and the session closes', () async {
+      final (captureDialer, captureListener, captureDispose) =
+          await connectedPair();
+      addTearDown(captureDispose);
+      final capturing = PeerSession.open(
+        keys: fakeDialerSessionKeys(),
+        contactId: 'bob',
+        role: PeerRole.dialer,
+        connection: captureDialer,
+        table: SessionTable()..reserve('bob'),
+      );
+      addTearDown(capturing.close);
+      await capturing.send(FrameType.message, List<int>.filled(92, 7));
+      final sealed = (await captureListener.next())!;
+      final tampered = Uint8List.fromList(sealed.payload);
+      tampered[10] ^= 0xff;
+
+      final (dialer, listener, dispose) = await connectedPair();
+      addTearDown(dispose);
+      final victim = PeerSession.open(
+        keys: fakeListenerSessionKeys(),
+        contactId: 'bob',
+        role: PeerRole.listener,
+        connection: listener,
+        table: SessionTable()..reserve('bob'),
+      );
+      final received = <Frame>[];
+      victim.frames.listen(received.add);
+
+      await dialer.send(sealed.type, tampered);
+
+      await victim.done.timeout(const Duration(seconds: 2));
+      expect(received, isEmpty);
+    });
+
+    test('a replayed frame is refused once the counter has moved on',
+        () async {
+      final (captureDialer, captureListener, captureDispose) =
+          await connectedPair();
+      addTearDown(captureDispose);
+      final capturing = PeerSession.open(
+        keys: fakeDialerSessionKeys(),
+        contactId: 'bob',
+        role: PeerRole.dialer,
+        connection: captureDialer,
+        table: SessionTable()..reserve('bob'),
+      );
+      addTearDown(capturing.close);
+      await capturing.send(FrameType.message, List<int>.filled(92, 3));
+      final sealed = (await captureListener.next())!;
+
+      final (dialer, listener, dispose) = await connectedPair();
+      addTearDown(dispose);
+      final victim = PeerSession.open(
+        keys: fakeListenerSessionKeys(),
+        contactId: 'bob',
+        role: PeerRole.listener,
+        connection: listener,
+        table: SessionTable()..reserve('bob'),
+      );
+      final received = <Frame>[];
+      victim.frames.listen(received.add);
+
+      await dialer.send(sealed.type, sealed.payload);
+      await eventually(() => received.length == 1);
+
+      await dialer.send(sealed.type, sealed.payload);
+      await victim.done.timeout(const Duration(seconds: 2));
+      expect(received, hasLength(1));
     });
   });
 }
