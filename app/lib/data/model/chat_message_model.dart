@@ -5,6 +5,7 @@ import 'package:p2pchat/data/sqlite_database.dart';
 import 'package:p2pchat/secure_enclave_signing.dart';
 import 'package:p2pchat/utils.dart';
 import 'package:registry_client/registry_client.dart';
+import 'package:sqflite/sqflite.dart';
 
 class ChatMessageModel {
   final Uint8List id;
@@ -43,7 +44,7 @@ class ChatMessageModel {
     final message = utf8.decode(intMessage);
 
     return ChatMessageModel._(
-      id: Uint8List.fromList((row["id"] as int).toString().codeUnits),
+      id: base64.decode(row['id'] as String),
       conversationId: conversationId,
       message: message,
       byUser: (row['byUser'] as int) != 0,
@@ -84,7 +85,7 @@ class ChatMessageModel {
     final row = (await database.query(
       "ChatMessage",
       where: "id = ? AND conversationId = ?",
-      whereArgs: [String.fromCharCodes(msgId), base64.encode(conversationId)],
+      whereArgs: [base64.encode(msgId), base64.encode(conversationId)],
     )).firstOrNull;
 
     if (row != null) {
@@ -95,6 +96,7 @@ class ChatMessageModel {
   }
 
   static Future<void> addMessages(
+    Uint8List msgId,
     Uint8List conversationId,
     String message,
     bool byUser,
@@ -110,13 +112,18 @@ class ChatMessageModel {
       plaintext: stringToIntList(message),
     );
 
-    await database.insert("ChatMessage", {
-      "conversationId": base64.encode(conversationId),
-      "message": base64.encode(encryptedMessage),
-      "byUser": byUser ? 1 : 0,
-      "ack": byUser ? 0 : 1,
-      "timestamp": timestamp.millisecondsSinceEpoch,
-    });
+    await database.insert(
+      "ChatMessage",
+      {
+        "id": base64.encode(msgId),
+        "conversationId": base64.encode(conversationId),
+        "message": base64.encode(encryptedMessage),
+        "byUser": byUser ? 1 : 0,
+        "ack": byUser ? 0 : 1,
+        "timestamp": timestamp.millisecondsSinceEpoch,
+      },
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
   }
 
   static Future<void> ackMessage(
@@ -129,7 +136,7 @@ class ChatMessageModel {
       "ChatMessage",
       {'ack': 1},
       where: "id = ? AND conversationId = ?",
-      whereArgs: [String.fromCharCodes(messageId), base64.encode(conversationId)],
+      whereArgs: [base64.encode(messageId), base64.encode(conversationId)],
     );
   }
 
