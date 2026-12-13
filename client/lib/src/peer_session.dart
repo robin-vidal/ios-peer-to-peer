@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'crypto.dart';
 import 'exceptions.dart';
 import 'frame.dart';
 import 'peer_tls.dart';
@@ -113,6 +115,8 @@ class PeerSession {
   Timer? _keepaliveTimer;
   Timer? _silenceTimer;
   bool _closed = false;
+  int _sendCounter = 0;
+  int _receiveCounter = 0;
 
   Stream<Frame> get frames => _frames.stream;
 
@@ -124,7 +128,19 @@ class PeerSession {
     if (type != FrameType.message && type != FrameType.ack) {
       throw ArgumentError.value(type, 'type', 'only message and ack');
     }
-    return _write(type, payload);
+    final sealed = aesGcmSeal(
+      key: keys.sendKey,
+      nonce: _sealNonce(_sendCounter++),
+      associatedData: frameHeader(type, payload.length + gcmTagLength),
+      plaintext: payload,
+    );
+    return _write(type, sealed);
+  }
+
+  Uint8List _sealNonce(int counter) {
+    final nonce = Uint8List(gcmNonceLength);
+    ByteData.view(nonce.buffer).setUint64(4, counter);
+    return nonce;
   }
 
   Future<void> close() async {
@@ -185,7 +201,13 @@ class PeerSession {
           );
         case FrameType.message:
         case FrameType.ack:
-          _frames.add(frame);
+          final opened = aesGcmOpen(
+            key: keys.receiveKey,
+            nonce: _sealNonce(_receiveCounter++),
+            associatedData: frame.header,
+            ciphertext: frame.payload,
+          );
+          _frames.add(Frame(frame.type, opened, header: frame.header));
       }
     }
   }
