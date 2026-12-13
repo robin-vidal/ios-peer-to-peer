@@ -1,7 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
-import 'package:p2pchat/client_registry_manager.dart';
 
 class ScanViewModel extends ChangeNotifier {
   ScanViewModel({this._nameText = ''});
