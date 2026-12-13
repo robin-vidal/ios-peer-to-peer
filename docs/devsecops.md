@@ -179,14 +179,27 @@ These produce findings, so their output stays in the untracked `audit/` folder a
 
 ## MASVS control → tool
 
-To be completed as tools land (secret scanning, SBOM, binary analysis of the app). Evidence that does not come from a tool, and controls no tool covers, are tracked in the audit grid (not commited for security reasons).
+Derived from the MASVS line of each section above, against MASVS v2.1.0. A tool gives evidence for a control; it rarely proves it alone, so "partly" means the rest is checked by hand in the audit grid (`audit/`, not committed). The findings themselves are triaged in #51.
 
-| Control | Tool |
-|---|---|
-| CRYPTO-1 | Semgrep |
-| CRYPTO-2 | CodeQL (from #31) |
-| STORAGE-1 | CodeQL, partly |
-| STORAGE-2 | Semgrep, partly |
-| PLATFORM-1 | CodeQL, partly |
-| CODE-3 | osv-scanner |
-| *other controls* | none yet |
+| Control | Requirement | Evidence from |
+|---|---|---|
+| STORAGE-1 | stores sensitive data securely | CodeQL (Keychain use), partly |
+| STORAGE-2 | prevents leakage of sensitive data | Semgrep (key material in logs), partly |
+| CRYPTO-1 | uses current strong cryptography correctly | Semgrep (eight rules), build-and-test (key schedule vectors, forged and replayed handshakes), partly |
+| CRYPTO-2 | manages keys correctly | CodeQL (enclave key handling), push protection and gitleaks (no committed keys), partly |
+| NETWORK-1 | secures all network traffic | MobSF (App Transport Security), partly |
+| PLATFORM-1 | uses IPC securely | CodeQL (platform channel handler), partly |
+| CODE-1 | requires an up to date platform version | MobSF (minimum iOS version), partly |
+| CODE-3 | uses no component with known vulnerabilities | osv-scanner, SBOM (`tools/sbom.sh`); Dependabot security updates once enabled |
+| CODE-4 | validates and sanitises untrusted input | build-and-test (decoders refuse malformed input), partly |
+
+**No tool covers**, so these rest on design and manual review only:
+
+- AUTH-1, AUTH-2, AUTH-3: authentication. The app has no account; peers authenticate through the signed session handshake (`docs/session.md`), and the enclave key sits behind a Face ID gate.
+- NETWORK-2: identity pinning. Peers pin identity keys through the handshake rather than certificates.
+- PLATFORM-2, PLATFORM-3: WebViews and the user interface.
+- CODE-2: enforced app updates.
+- RESILIENCE-1 to RESILIENCE-4: platform integrity, anti-tampering, anti-static and anti-dynamic analysis.
+- PRIVACY-1 to PRIVACY-4: data minimisation, user identification, transparency, user control.
+
+The registry server, the workflows and the scripts fall outside MASVS, which covers the mobile app: gosec, govulncheck, staticcheck, actionlint, shellcheck and the release checks give evidence for them only.
