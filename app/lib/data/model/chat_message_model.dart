@@ -30,26 +30,24 @@ class ChatMessageModel {
     Uint8List key,
     Map<String, Object?> row,
   ) {
-    final conversationId = row['conversationId'] as String;
-    final ciphertext = row['message'] as String;
+    final conversationId = base64.decode(row['conversationId'] as String);
+    final ciphertext = base64.decode(row['message'] as String);
 
     final intMessage = aesGcmOpen(
       key: key,
       nonce: Uint8List(gcmNonceLength),
-      associatedData: stringToIntList(conversationId),
-      ciphertext: stringToIntList(ciphertext),
+      associatedData: conversationId,
+      ciphertext: ciphertext,
     );
 
     final message = utf8.decode(intMessage);
 
     return ChatMessageModel._(
-      id: Uint8List.fromList((row["id"] as String).codeUnits),
-      conversationId: Uint8List.fromList(
-        (row["conversationId"] as String).codeUnits,
-      ),
+      id: Uint8List.fromList((row["id"] as int).toString().codeUnits),
+      conversationId: conversationId,
       message: message,
-      byUser: row['byUser'] as bool,
-      ack: row['ack'] as bool,
+      byUser: (row['byUser'] as int) != 0,
+      ack: (row['ack'] as int) != 0,
       timestamp: row['timestamp'] as int,
     );
   }
@@ -65,7 +63,7 @@ class ChatMessageModel {
     final messageRows = await database.query(
       "ChatMessage",
       where: "conversationId = ?",
-      whereArgs: [conversationId],
+      whereArgs: [base64.encode(conversationId)],
       orderBy: "timestamp ASC",
     );
 
@@ -86,7 +84,7 @@ class ChatMessageModel {
     final row = (await database.query(
       "ChatMessage",
       where: "id = ? AND conversationId = ?",
-      whereArgs: [msgId, conversationId],
+      whereArgs: [String.fromCharCodes(msgId), base64.encode(conversationId)],
     )).firstOrNull;
 
     if (row != null) {
@@ -112,11 +110,11 @@ class ChatMessageModel {
       plaintext: stringToIntList(message),
     );
 
-    database.insert("ChatMessage", {
-      "conversationId": conversationId,
-      "message": encryptedMessage.toString(),
-      "byUser": byUser,
-      "ack": !byUser,
+    await database.insert("ChatMessage", {
+      "conversationId": base64.encode(conversationId),
+      "message": base64.encode(encryptedMessage),
+      "byUser": byUser ? 1 : 0,
+      "ack": byUser ? 0 : 1,
       "timestamp": timestamp.millisecondsSinceEpoch,
     });
   }
@@ -127,23 +125,20 @@ class ChatMessageModel {
   ) async {
     final database = await _db.getDb();
 
-    database.update(
+    await database.update(
       "ChatMessage",
-      {'ack': true},
+      {'ack': 1},
       where: "id = ? AND conversationId = ?",
-      whereArgs: [
-        String.fromCharCodes(messageId),
-        String.fromCharCodes(conversationId),
-      ],
+      whereArgs: [String.fromCharCodes(messageId), base64.encode(conversationId)],
     );
   }
 
   static Future<void> deleteConversation(Uint8List conversationId) async {
     final database = await _db.getDb();
-    database.delete(
+    await database.delete(
       "ChatMessage",
       where: "conversationId = ?",
-      whereArgs: [String.fromCharCodes(conversationId)],
+      whereArgs: [base64.encode(conversationId)],
     );
   }
 }

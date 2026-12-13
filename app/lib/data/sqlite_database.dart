@@ -5,22 +5,22 @@ import 'package:path_provider/path_provider.dart';
 const dbVersion = 1;
 
 class SqliteDatabase {
-  void _onCreate(Database db, int version) async {
+  Future<void> _onCreate(Database db, int version) async {
     await db.execute('''CREATE TABLE Contact (
-      id STRING PRIMARY KEY, 
-      name STRING, 
+      id STRING PRIMARY KEY,
+      name STRING,
       encodedCard STRING NOT NULL UNIQUE,
       blocked INTEGER NOT NULL,
       lastUpdatedAt INTEGER NOT NULL,
       createdAt INTEGER NOT NULL
-);
-CREATE TABLE ChatMessage (
-  id STRING PRIMARY KEY AUTOINCREMENT
+);''');
+    await db.execute('''CREATE TABLE ChatMessage (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
   conversationId STRING NOT NULL,
   message STRING NOT NULL,
   byUser INTEGER NOT NULL,
   ack INTEGER NOT NULL,
-  timestamp INTEGER NOT NULL,
+  timestamp INTEGER NOT NULL
 );''');
   }
 
