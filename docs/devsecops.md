@@ -10,7 +10,11 @@ This document explains which security tools run in CI, why each one was chosen, 
 
 **No tool can fail silently.** Code scanning compares each upload with the previous one in the same category and closes every alert that is missing. An empty SARIF from a crashed tool would therefore close all its alerts as fixed. Every job checks that its tool ran and actually analysed something, and `.github/scripts/sarif-gate.sh` refuses a missing, empty or malformed SARIF before upload.
 
-**Findings do not fail the job.** Tools that exit non-zero on findings are run so that only a crash fails the job (exit code 0 or 1 is accepted, anything else fails). Blocking a merge is the job of the branch ruleset on `main`, based on the security severity of new alerts.
+**Findings do not fail the job.** Tools that exit non-zero on findings are run so that only a crash fails the job (exit code 0 or 1 is accepted, anything else fails). Blocking a merge is the job of the `protect-main` ruleset on `main`, which:
+
+- requires the `go`, `dart` and `flutter` checks of `build-and-test.yml` to pass;
+- refuses a pull request that adds a code scanning alert of security severity high or higher, from CodeQL, gosec, govulncheck, Staticcheck, Semgrep OSS, osv-scanner, actionlint or shellcheck;
+- refuses force pushes to `main` and its deletion.
 
 **Everything is pinned.** Actions are pinned to commit SHAs, tool versions are pinned in the workflow `env`, and the shellcheck binary is verified against a SHA-256 checksum. Checkouts use `persist-credentials: false`, so the job token is not left in `.git/config` for the tools to read.
 
@@ -18,7 +22,7 @@ This document explains which security tools run in CI, why each one was chosen, 
 
 ## Code scanning (`.github/workflows/code-scanning.yaml`)
 
-**Triggers:** every pull request, every push to `main`, weekly on Monday (vulnerabilities are published against dependencies that did not change), and manually.
+**Triggers:** every pull request, every push to `main`, weekly on Monday at 06:17 UTC (vulnerabilities are published against dependencies that did not change), and manually. A push to `main`, the schedule and a manual run are full scans: every job runs.
 
 On a pull request, a first `changes` job runs only the scanners of the areas the pull request touches: the Go tools for `registry-server/`, semgrep for `client/`, `app/` and its rules, osv-scanner for a lockfile, `go.mod` or `go.sum`, CodeQL for `app/ios/`, `app/macos/` and the app pubspec, shellcheck for `tools/`. A change under `.github/workflows/` or `.github/scripts/` runs every job, and so do a push to `main`, the schedule and a manual run, so the alerts of `main` always come from a full scan. If `changes` fails, every job runs: a filter that breaks must not skip a check. A scanner that does not run uploads an empty result from the `skipped-scans` job, so the code scanning merge rule still hears from every tool. `build-and-test.yml` filters its `go`, `dart` and `flutter` jobs the same way; a job skipped by its own condition still counts as a passed required check.
 
@@ -31,6 +35,7 @@ On a pull request, a first `changes` job runs only the scanners of the areas the
 
 ### gosec: Go security patterns
 
+- **Runs:** job `gosec`, on a pull request that touches `registry-server/`, and on every full scan.
 - **Checks:** the registry server for security anti-patterns: hardcoded credentials, weak cryptography, insecure TLS settings, injection, unsafe file paths, integer overflow on conversions.
 - **Job fails when:** gosec could not load a package, read no Go file, or produced an invalid SARIF.
 - **Alternatives:** Semgrep's Go rules overlap but are less complete for Go; CodeQL for Go is heavier for a small, standard-library-only server.
@@ -38,6 +43,7 @@ On a pull request, a first `changes` job runs only the scanners of the areas the
 
 ### govulncheck: known vulnerabilities in Go code and the standard library
 
+- **Runs:** job `govulncheck`, on a pull request that touches `registry-server/`, and on every full scan.
 - **Checks:** the registry server against the Go vulnerability database, reporting a vulnerability only if the code can reach the vulnerable function. Covers the Go standard library, which is the server's only dependency.
 - **Job fails when:** it does not produce a valid SARIF.
 - **Alternatives:** osv-scanner also reads `go.sum` but without reachability analysis, so with more noise. Both run: govulncheck for precision, osv-scanner for one view across ecosystems.
@@ -45,6 +51,7 @@ On a pull request, a first `changes` job runs only the scanners of the areas the
 
 ### staticcheck: Go correctness
 
+- **Runs:** job `staticcheck`, on a pull request that touches `registry-server/`, and on every full scan.
 - **Checks:** bugs and bad practice beyond `go vet`: ignored results, conditions always true, deprecated APIs, dead code.
 - **Job fails when:** it crashes or reports a package it could not compile.
 - **Alternatives:** golangci-lint bundles many linters, staticcheck included, at the cost of more configuration.
@@ -52,6 +59,7 @@ On a pull request, a first `changes` job runs only the scanners of the areas the
 
 ### Semgrep: Dart crypto layer
 
+- **Runs:** job `semgrep`, on a pull request that touches `client/`, `app/` or `.github/semgrep/`, and on every full scan.
 - **Checks:** `client/lib` and `app/lib` against hand-written rules in `.github/semgrep/dart-crypto.yaml`, which enforce the conventions of the crypto layer (`client/lib/src/crypto.dart`, `codec.dart`): no weak random, digest or cipher mode; AES-GCM built only in `crypto.dart`, where the fixed nonce rule holds; signature results never discarded; public keys decoded only through `decodePublicKey`; constant-time comparison of secret bytes; no key material in logs; decryption failures never swallowed.
 - **Rules are tested:** `.github/semgrep/dart-crypto.dart` holds a `ruleid` and an `ok` case per rule, checked by `semgrep --test` before the scan.
 - **Job fails when:** a rule test fails, Semgrep cannot parse a file, or one of `crypto.dart`, `identity.dart`, `address_blob.dart` was not scanned.
@@ -61,6 +69,7 @@ On a pull request, a first `changes` job runs only the scanners of the areas the
 
 ### osv-scanner: known vulnerabilities in every dependency
 
+- **Runs:** job `osv-scanner`, on a pull request that changes a `pubspec.lock`, `go.mod`, `go.sum` or `Package.resolved`, and on every full scan.
 - **Checks:** `client/pubspec.lock`, `app/pubspec.lock`, `registry-server/go.sum` when the server has dependencies, and any `Package.resolved`, against the OSV database. Lockfiles give exact versions, transitive ones included.
 - **Job fails when:** a Dart lockfile is missing, the Go module and `go.sum` disagree, or the tool crashes.
 - **Alternatives:** Dependabot alerts cover similar data but report outside code scanning; Snyk requires an account and sends the dependency graph to a third party.
@@ -68,6 +77,7 @@ On a pull request, a first `changes` job runs only the scanners of the areas the
 
 ### actionlint: GitHub Actions workflows
 
+- **Runs:** job `actionlint`, on a pull request that touches `.github/workflows/` or `.github/scripts/`, and on every full scan.
 - **Checks:** `.github/workflows/*` for syntax and schema errors, invalid expressions, and script injection from untrusted event data. Runs shellcheck over every `run:` block.
 - **Job fails when:** no workflow is found or the tool crashes.
 - **Alternatives:** zizmor focuses on Actions security (permissions, injection, pinning) and could complement it.
@@ -75,6 +85,7 @@ On a pull request, a first `changes` job runs only the scanners of the areas the
 
 ### shellcheck: shell scripts
 
+- **Runs:** job `shellcheck`, on a pull request that touches `.github/workflows/`, `.github/scripts/` or `tools/`, and on every full scan.
 - **Checks:** every script in `.github/scripts` and `tools`, found by extension or shebang, for quoting errors, wrong tests and unhandled failures. These scripts decide whether CI passes, so a bug in them can hide findings.
 - **Job fails when:** no script is found or the tool crashes.
 - **Alternatives:** none comparable.
@@ -82,6 +93,7 @@ On a pull request, a first `changes` job runs only the scanners of the areas the
 
 ### CodeQL: Swift enclave plugin
 
+- **Runs:** job `codeql-swift` on a macOS runner, on a pull request that touches `app/ios/`, `app/macos/` or the app's `pubspec.yaml` or `pubspec.lock`, and on every full scan, once `swift-sources` has found Swift beyond the Flutter template.
 - **Checks:** the Swift code with the `security-extended` queries, including taint tracking from untrusted input to sensitive operations.
 - **When it runs:** only when Swift beyond the Flutter template exists (the enclave plugin of #31). A cheap Linux job decides, so the macOS runner is not started for nothing. CodeQL observes a build, so the job builds the iOS app, where the enclave plugin lives; the macOS app holds only template Swift and is not built. Flutter only writes the Xcode configuration (`flutter build ios --debug --no-codesign --config-only`) and `xcodebuild` compiles, unsigned: on the arm64 runner Flutter starts `xcodebuild` through `/usr/bin/arch`, a SIP-protected binary that strips the CodeQL tracer, so a plain `flutter build` compiles Swift that CodeQL never sees.
 - **Job fails when:** the build fails or CodeQL writes no SARIF.
