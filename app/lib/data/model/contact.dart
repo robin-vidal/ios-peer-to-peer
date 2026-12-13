@@ -26,7 +26,7 @@ class Contact {
       id: row['id'] as String,
       name: row['name'] as String?,
       createdAtEpoch: row['createdAt'] as int,
-      blocked: row['blocked'] as bool,
+      blocked: (row['blocked'] as int) != 0,
       lastUpdatedAtEpoch: row['lastUpdatedAt'] as int,
       contactCard: ContactCard.decode(row['encodedCard'] as String),
     );
@@ -74,7 +74,7 @@ class Contact {
       'encodedCard': card.encode(),
       'createdAt': epochTime,
       'lastUpdatedAt': epochTime,
-      'blocked': false,
+      'blocked': 0,
     });
   }
 
@@ -96,7 +96,7 @@ class Contact {
         'name': name,
         'encodedCard': encodedCard,
         'lastUpdatedAt': DateTime.now().millisecondsSinceEpoch,
-        'blocked': blocked,
+        'blocked': blocked ? 1 : 0,
       },
       where: 'id = ?',
       whereArgs: [id],

@@ -78,12 +78,7 @@ class Home extends StatelessWidget {
     );
 
     return BottomNavBar(
-      homeWidget: Chat(
-        registryHost: registryHost,
-        registryPort: int.parse(registryPort),
-        pinnedSha256: registryPineedCertificat,
-        appIdentity: identity,
-      ),
+      homeWidget: Chat(),
       codeWidget: MyCard(188),
       settingsWidget: Settings(
         shortFingerprint: identity.id,
