@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:p2pchat/data/local_store.dart';
 import 'package:p2pchat/data/model/chat_message_model.dart';
 import 'package:p2pchat/data/model/contact.dart';
+import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:registry_client/registry_client.dart';
 
@@ -73,7 +74,7 @@ class ChatViewModel extends ChangeNotifier {
         );
 
         final ledgerStore = await _localStore.openLedgerStore(
-          Directory(dir.path),
+          Directory(join(dir.path, 'ledger')),
         );
         final outboxStore = await _localStore.openOutboxStore(
           Directory(dir.path),
