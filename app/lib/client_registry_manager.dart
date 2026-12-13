@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -94,7 +95,7 @@ class ClientRegistryManager {
             seq: 1,
             body: entry.payload,
           );
-          session.send(FrameType.message, message.payload);
+          await session.send(FrameType.message, message.payload);
         }
       },
     );
@@ -129,7 +130,7 @@ class ClientRegistryManager {
                   message.timestamp,
                 );
                 final ackPayload = await ledger.acknowledge(message);
-                session.send(FrameType.ack, ackPayload.payload);
+                await session.send(FrameType.ack, ackPayload.payload);
                 for (var listener in _newMessageListeners) {
                   listener(message.conversationId, message.msgId);
                 }
@@ -141,7 +142,7 @@ class ClientRegistryManager {
                   acker: contact.contactCard,
                   payload: event.payload,
                 );
-                ChatMessageModel.ackMessage(
+                await ChatMessageModel.ackMessage(
                   ackMessage.conversationId,
                   ackMessage.msgId,
                 );
@@ -204,12 +205,16 @@ class ClientRegistryManager {
   void connectToContacts(List<Contact> contacts) {
     for (var contact in contacts) {
       if (_sessionTable[contact.id] == null) {
-        try {
-          _peerDialer.connect(contact.id);
-        } on PeerUnreachableException {
-          /* No Session created. */
-        }
+        unawaited(_connectIgnoringUnreachable(contact.id));
       }
+    }
+  }
+
+  Future<void> _connectIgnoringUnreachable(String contactId) async {
+    try {
+      await _peerDialer.connect(contactId);
+    } on PeerUnreachableException {
+      /* No Session created. */
     }
   }
 
@@ -243,11 +248,11 @@ class ClientRegistryManager {
     }
   }
 
-  void close() {
+  Future<void> close() async {
     _outboxFlusher.pause();
-    _outbox.close();
-    _peerListener.close();
-    _client.close();
+    await _outbox.close();
+    await _peerListener.close();
+    await _client.close();
 
     _instance = null;
   }

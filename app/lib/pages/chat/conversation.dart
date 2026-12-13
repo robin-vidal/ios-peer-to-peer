@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -45,7 +47,7 @@ class _ConversationState extends State<Conversation> {
     if (value.isEmpty) {
       return;
     }
-    _clientRegistryManager?.sendMessage(widget.contact, value);
+    unawaited(_clientRegistryManager?.sendMessage(widget.contact, value));
     _messageController.clear();
   }
 
@@ -64,10 +66,12 @@ class _ConversationState extends State<Conversation> {
   @override
   void initState() {
     super.initState();
-    _fetchMessages();
-    ClientRegistryManager.instance.then((instance) {
-      _clientRegistryManager = instance;
-    });
+    unawaited(_fetchMessages());
+    unawaited(
+      ClientRegistryManager.instance.then((instance) {
+        _clientRegistryManager = instance;
+      }),
+    );
     ClientRegistryManager.addNewMessageListener(_onMessageReceived);
   }
 

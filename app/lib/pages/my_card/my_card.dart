@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:p2pchat/app_identity.dart';
 import 'package:p2pchat/pages/scan/scan.dart';
@@ -94,10 +96,12 @@ class _MyCardState extends State<MyCard> {
                 child: GestureDetector(
                   onTap: () {
                     if (identity != null) {
-                      SharePlus.instance.share(
-                        ShareParams(
-                          text: identity.card.encode(),
-                          title: 'Share your ID',
+                      unawaited(
+                        SharePlus.instance.share(
+                          ShareParams(
+                            text: identity.card.encode(),
+                            title: 'Share your ID',
+                          ),
                         ),
                       );
                     }

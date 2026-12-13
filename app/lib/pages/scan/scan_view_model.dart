@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -23,12 +25,14 @@ class ScanViewModel extends ChangeNotifier {
         _scannedFingerprint = code;
         notifyListeners();
       } else {
-        Fluttertoast.showToast(
-          msg: 'The code is not a p2pchat key.',
-          toastLength: Toast.LENGTH_SHORT,
-          gravity: ToastGravity.CENTER,
-          timeInSecForIosWeb: 1,
-          fontSize: 16.0,
+        unawaited(
+          Fluttertoast.showToast(
+            msg: 'The code is not a p2pchat key.',
+            toastLength: Toast.LENGTH_SHORT,
+            gravity: ToastGravity.CENTER,
+            timeInSecForIosWeb: 1,
+            fontSize: 16.0,
+          ),
         );
       }
     }

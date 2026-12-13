@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:p2pchat/app_identity.dart';
 import 'package:p2pchat/custom_icons.dart';
@@ -20,11 +22,17 @@ class _KeyCreationState extends State<KeyCreation> {
 
   Future<void> _createidentityHandler() async {
     try {
-      createAppIdentity();
+      await createAppIdentity();
+      if (!mounted) {
+        return;
+      }
       setState(() {
         _keyCreated = true;
       });
     } catch (e) {
+      if (!mounted) {
+        return;
+      }
       const snackBar = SnackBar(
         content: Text(
           'An error occured when creating your identity. Please try again.',
@@ -41,7 +49,7 @@ class _KeyCreationState extends State<KeyCreation> {
         (_) => false,
       );
     } else {
-      _createidentityHandler();
+      unawaited(_createidentityHandler());
     }
   }
 

@@ -80,7 +80,7 @@ class Contact {
 
   static Future<void> delete(String id) async {
     final database = await _db.getDb();
-    database.delete('Contact', where: 'id = ?', whereArgs: [id]);
+    await database.delete('Contact', where: 'id = ?', whereArgs: [id]);
   }
 
   static Future<void> update(
@@ -90,7 +90,7 @@ class Contact {
     bool blocked,
   ) async {
     final database = await _db.getDb();
-    database.update(
+    await database.update(
       'Contact',
       {
         'name': name,

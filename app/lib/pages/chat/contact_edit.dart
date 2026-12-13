@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:p2pchat/data/model/contact.dart';
@@ -35,11 +37,13 @@ class _ContactEditState extends State<ContactEdit> {
     super.dispose();
 
     if (_newContactName != null && _newContactName != widget.contact.name) {
-      Contact.update(
-        widget.contact.id,
-        _newContactName!,
-        widget.contact.contactCard.encode(),
-        widget.contact.blocked,
+      unawaited(
+        Contact.update(
+          widget.contact.id,
+          _newContactName!,
+          widget.contact.contactCard.encode(),
+          widget.contact.blocked,
+        ),
       );
     }
   }
