@@ -38,12 +38,12 @@ class SqliteDatabase {
     );
   }
 
-  void closeDb() async {
+  Future<void> closeDb() async {
     final db = await getDb();
-    db.close();
+    await db.close();
   }
 
   static Future<void> deleteDatabaseFile() async {
-    deleteDatabase(await getDatabasesPath());
+    await deleteDatabase(join(await getDatabasesPath(), 'ios_ptp.db'));
   }
 }
