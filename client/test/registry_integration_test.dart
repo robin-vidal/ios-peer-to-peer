@@ -106,7 +106,7 @@ void main() {
           listening.complete();
         }
       });
-      server.stderr.drain<void>();
+      unawaited(server.stderr.drain<void>());
 
       await listening.future.timeout(const Duration(seconds: 20));
     });
