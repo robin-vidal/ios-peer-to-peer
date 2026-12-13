@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:p2pchat/data/sqlite_database.dart';
@@ -25,6 +26,34 @@ class ChatMessageModel {
     required this.timestamp,
   });
 
+  static ChatMessageModel _rowToInstance(
+    Uint8List key,
+    Map<String, Object?> row,
+  ) {
+    final conversationId = row['conversationId'] as String;
+    final ciphertext = row['message'] as String;
+
+    final intMessage = aesGcmOpen(
+      key: key,
+      nonce: Uint8List(gcmNonceLength),
+      associatedData: stringToIntList(conversationId),
+      ciphertext: stringToIntList(ciphertext),
+    );
+
+    final message = utf8.decode(intMessage);
+
+    return ChatMessageModel._(
+      id: Uint8List.fromList((row["id"] as String).codeUnits),
+      conversationId: Uint8List.fromList(
+        (row["conversationId"] as String).codeUnits,
+      ),
+      message: message,
+      byUser: row['byUser'] as bool,
+      ack: row['ack'] as bool,
+      timestamp: row['timestamp'] as int,
+    );
+  }
+
   static Future<List<ChatMessageModel>> getMessages(
     Uint8List conversationId,
   ) async {
@@ -41,33 +70,30 @@ class ChatMessageModel {
     );
 
     for (var row in messageRows) {
-      final conversationId = row['conversationId'] as String;
-      final ciphertext = row['message'] as String;
-
-      final intMessage = aesGcmOpen(
-        key: key,
-        nonce: Uint8List(gcmNonceLength),
-        associatedData: stringToIntList(conversationId),
-        ciphertext: stringToIntList(ciphertext),
-      );
-
-      final message = intMessage.toString();
-
-      result.add(
-        ChatMessageModel._(
-          id: Uint8List.fromList((row["id"] as String).codeUnits),
-          conversationId: Uint8List.fromList(
-            (row["conversationId"] as String).codeUnits,
-          ),
-          message: message,
-          byUser: row['byUser'] as bool,
-          ack: row['ack'] as bool,
-          timestamp: row['timestamp'] as int,
-        ),
-      );
+      result.add(_rowToInstance(key, row));
     }
 
     return result;
+  }
+
+  static Future<ChatMessageModel?> getMessageById(
+    Uint8List conversationId,
+    Uint8List msgId,
+  ) async {
+    final key = await _signing.getOrCreateStorageKey();
+    final database = await _db.getDb();
+
+    final row = (await database.query(
+      "ChatMessage",
+      where: "id = ? AND conversationId = ?",
+      whereArgs: [msgId, conversationId],
+    )).firstOrNull;
+
+    if (row != null) {
+      return _rowToInstance(key, row);
+    }
+
+    return null;
   }
 
   static Future<void> addMessages(

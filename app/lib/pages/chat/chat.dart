@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:p2pchat/app_identity.dart';
 import 'package:p2pchat/data/model/contact.dart';
 import 'package:p2pchat/pages/chat/chat_view_model.dart';
 import 'package:p2pchat/pages/chat/contact_edit.dart';
@@ -11,18 +12,7 @@ import 'package:p2pchat/widgets/avatar.dart';
 import 'package:registry_client/registry_client.dart';
 
 class Chat extends StatefulWidget {
-  const Chat({
-    super.key,
-    required this.registryHost,
-    required this.registryPort,
-    required this.pinnedSha256,
-    required this.appIdentity,
-  });
-
-  final String registryHost;
-  final int registryPort;
-  final String pinnedSha256;
-  final Identity appIdentity;
+  const Chat({super.key});
 
   @override
   State<StatefulWidget> createState() => _ChatState();
@@ -33,22 +23,19 @@ class _ChatState extends State<Chat> {
 
   bool _isEdit = false;
   String _filter = "";
-
-  Future<void> _setUp() async {
-    chatViewModel = ChatViewModel(
-      registryHost: widget.registryHost,
-      registryPort: widget.registryPort,
-      pinnedSha256: widget.pinnedSha256,
-      appIdentity: widget.appIdentity,
-    );
-
-    await chatViewModel.connect();
-  }
+  final String _registryHost = String.fromEnvironment('REGISTRY_HOST');
+  late final Identity _appIdentity;
 
   @override
   void initState() {
     super.initState();
-    _setUp();
+    chatViewModel = ChatViewModel();
+    chatViewModel.connect();
+    chatViewModel.refreshContact();
+
+    getAppIdentity().then((identity) {
+      _appIdentity = identity!;
+    });
   }
 
   void _onPersonAddClick(BuildContext context) {
@@ -82,8 +69,8 @@ class _ChatState extends State<Chat> {
         circle,
         Text(
           chatViewModel.isConnected
-              ? "Connected to ${widget.registryHost}"
-              : "Disconnected to ${widget.registryHost}",
+              ? "Connected to $_registryHost"
+              : "Disconnected to $_registryHost",
         ),
       ],
     );
@@ -204,12 +191,11 @@ class _ChatState extends State<Chat> {
                           navigator.push(
                             MaterialPageRoute(
                               builder: (_) => Conversation(
-                                outbox: chatViewModel.outbox,
-                                appIdentity: widget.appIdentity,
+                                appIdentity: _appIdentity,
                                 name: contact.name ?? 'Unamed',
                                 contact: contact,
                                 conversationId: conversationIdOf(
-                                  widget.appIdentity.id,
+                                  _appIdentity.id,
                                   contact.id,
                                 ),
                               ),

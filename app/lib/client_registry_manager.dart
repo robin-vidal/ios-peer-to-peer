@@ -1,0 +1,260 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:p2pchat/app_identity.dart';
+import 'package:p2pchat/data/local_store.dart';
+import 'package:p2pchat/data/model/chat_message_model.dart';
+import 'package:p2pchat/data/model/contact.dart';
+import 'package:p2pchat/utils.dart';
+import 'package:path/path.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:registry_client/registry_client.dart';
+
+typedef NewMessageListner = void Function(
+  Uint8List conversationId,
+  Uint8List messageId,
+);
+
+typedef AckListener = void Function(Uint8List conversationId, Uint8List msgId);
+
+class ClientRegistryManager {
+  ClientRegistryManager._({
+    required this._peerListener,
+    required this._peerDialer,
+    required this._outbox,
+    required this._outboxFlusher,
+    required this._client,
+    required this._sessionTable,
+    required this._contactConversation,
+    required this._appIdentity,
+  });
+
+  static ClientRegistryManager? _instance;
+  static final List<NewMessageListner> _newMessageListeners = [];
+  static final List<AckListener> _ackListeners = [];
+
+  final Identity _appIdentity;
+  final RegistryClient _client;
+  final PeerListener _peerListener;
+  final PeerDialer _peerDialer;
+  final SessionTable _sessionTable;
+
+  final Outbox _outbox;
+  final OutboxFlusher _outboxFlusher;
+
+  final Map<Contact, ConversationLedger> _contactConversation;
+
+  static Future<ContactCard?> _lookupContactCallback(String contactId) async {
+    return (await Contact.getContactById(contactId))?.contactCard;
+  }
+
+  static Future<void> _setupInstance() async {
+    final appIdentity = await getAppIdentity();
+    final clientAddress = await localPeerAddress(port: await findUnusedPort());
+    final dir = await getApplicationSupportDirectory();
+
+    final registryHost = String.fromEnvironment("REGISTRY_HOST");
+    final registryPort = String.fromEnvironment("REGISTRY_PORT");
+    final pinnedSha256 = String.fromEnvironment("REGISTRY_PINNED_CERIFICAT");
+
+    final sessionTable = SessionTable();
+    final localStore = LocalStore();
+
+    final client = await RegistryClient.connect(
+      host: registryHost,
+      port: int.parse(registryPort),
+      pinnedSha256: pinnedSha256,
+      identity: appIdentity!,
+    );
+
+    final ledgerStore = await localStore.openLedgerStore(
+      Directory(join(dir.path, 'ledger')),
+    );
+    final outboxStore = await localStore.openOutboxStore(Directory(dir.path));
+    final outbox = await Outbox.open(store: outboxStore);
+
+    final outboxFlusher = OutboxFlusher(
+      outbox: outbox,
+      isReachable: (contactId) async {
+        final session = sessionTable[contactId];
+
+        return session != null && !session.isClosed;
+      },
+      send: (contactId, entries) async {
+        final contact = await Contact.getContactById(contactId);
+        if (contact == null) {
+          return;
+        }
+
+        final session = sessionTable[contactId]!;
+
+        for (var entry in entries) {
+          final message = await composeMessage(
+            author: appIdentity,
+            recipient: contact.contactCard,
+            seq: 1,
+            body: entry.payload,
+          );
+          session.send(FrameType.message, message.payload);
+        }
+      },
+    );
+
+    final Map<Contact, ConversationLedger> contactConversation = {};
+    final peerListener = await PeerListener.bind(
+      address: clientAddress.host,
+      port: clientAddress.port,
+      sessions: sessionTable,
+      handshake: listenerHandshake(
+        identity: appIdentity,
+        lookupContact: _lookupContactCallback,
+      ),
+      onSession: (session) async {
+        final contact = await Contact.getContactById(session.contactId);
+        if (contact != null) {
+          final ledger = await ConversationLedger.open(
+            self: appIdentity,
+            contact: contact.contactCard,
+            store: ledgerStore,
+          );
+          contactConversation[contact] = ledger;
+          session.frames.listen((event) async {
+            if (event.type == FrameType.message) {
+              final results = await ledger.receive(event.payload);
+              for (var message in results.delivered) {
+                await ChatMessageModel.addMessages(
+                  message.conversationId,
+                  message.text,
+                  false,
+                  message.timestamp,
+                );
+                final ackPayload = await ledger.acknowledge(message);
+                session.send(FrameType.ack, ackPayload.payload);
+                for (var listener in _newMessageListeners) {
+                  listener(message.conversationId, message.msgId);
+                }
+              }
+            } else if (event.type == FrameType.ack) {
+              if (await ledger.receiveAck(event.payload)) {
+                final ackMessage = openAck(
+                  author: appIdentity,
+                  acker: contact.contactCard,
+                  payload: event.payload,
+                );
+                ChatMessageModel.ackMessage(
+                  ackMessage.conversationId,
+                  ackMessage.msgId,
+                );
+                for (var listener in _ackListeners) {
+                  listener(ackMessage.conversationId, ackMessage.msgId);
+                }
+              }
+            }
+          });
+        }
+      },
+    );
+
+    final peerDialer = PeerDialer(
+      sessions: sessionTable,
+      handshake: dialerHandshake(
+        identity: appIdentity,
+        lookupContact: _lookupContactCallback,
+      ),
+      lookup: (contactId) async {
+        final contact = await Contact.getContactById(contactId);
+        if (contact != null) {
+          final signedPeerAddress = await client.fetchAddress(
+            of: contact.contactCard,
+          );
+          return signedPeerAddress?.address;
+        }
+
+        return null;
+      },
+    );
+
+    _instance = ClientRegistryManager._(
+      peerListener: peerListener,
+      peerDialer: peerDialer,
+      outbox: outbox,
+      outboxFlusher: outboxFlusher,
+      client: client,
+      sessionTable: sessionTable,
+      contactConversation: contactConversation,
+      appIdentity: appIdentity,
+    );
+  }
+
+  static Future<ClientRegistryManager> get instance async {
+    if (_instance == null) {
+      await _setupInstance();
+    }
+
+    return _instance!;
+  }
+
+  ConversationLedger? conversationOf(Contact contact) {
+    return _contactConversation[contact];
+  }
+
+  PeerSession? sessionOf(Contact contact) {
+    return _sessionTable[contact.id];
+  }
+
+  void connectToContacts(List<Contact> contacts) {
+    for (var contact in contacts) {
+      if (_sessionTable[contact.id] == null) {
+        _peerDialer.connect(contact.id);
+      }
+    }
+  }
+
+  Future<void> sendMessage(Contact recipient, String message) async {
+    final ledger = conversationOf(recipient)!;
+
+    final outgoingMessage = await ledger.compose(utf8.encode(message));
+    await _outbox.enqueue(
+      contactId: recipient.id,
+      msgId: outgoingMessage.msgId,
+      payload: outgoingMessage.payload,
+    );
+
+    ChatMessageModel.addMessages(
+      outgoingMessage.conversationId,
+      message,
+      true,
+      outgoingMessage.timestamp,
+    );
+
+    for (var listener in _newMessageListeners) {
+      listener(outgoingMessage.conversationId, outgoingMessage.msgId);
+    }
+  }
+
+  void close() {
+    _outboxFlusher.pause();
+    _outbox.close();
+    _peerListener.close();
+    _client.close();
+
+    _instance = null;
+  }
+
+  static void addNewMessageListener(NewMessageListner listener) {
+    _newMessageListeners.add(listener);
+  }
+
+  static void addAckListener(AckListener listener) {
+    _ackListeners.add(listener);
+  }
+
+  static bool removeNewMessageListener(NewMessageListner listener) {
+    return _newMessageListeners.remove(listener);
+  }
+
+  static bool removeAckListener(AckListener listener) {
+    return _ackListeners.remove(listener);
+  }
+}

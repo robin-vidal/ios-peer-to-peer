@@ -2,23 +2,21 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:p2pchat/client_registry_manager.dart';
 import 'package:p2pchat/data/model/chat_message_model.dart';
 import 'package:p2pchat/data/model/contact.dart';
 import 'package:p2pchat/theme/ios27/ios27_colors.dart';
-import 'package:p2pchat/utils.dart';
 import 'package:registry_client/registry_client.dart';
 
 class Conversation extends StatefulWidget {
   const Conversation({
     super.key,
-    required this.outbox,
     required this.appIdentity,
     required this.name,
     required this.contact,
     required this.conversationId,
   });
 
-  final Outbox outbox;
   final String name;
   final Contact contact;
   final Identity appIdentity;
@@ -30,6 +28,7 @@ class Conversation extends StatefulWidget {
 
 class _ConversationState extends State<Conversation> {
   List<ChatMessageModel> messages = [];
+  late final ClientRegistryManager _clientRegistryManager;
 
   Future<void> _fetchMessages() async {
     messages = await ChatMessageModel.getMessages(widget.conversationId);
@@ -38,10 +37,36 @@ class _ConversationState extends State<Conversation> {
     });
   }
 
+  void _onMessageSend(String message) {
+    _clientRegistryManager.sendMessage(widget.contact, message);
+  }
+
+  void _onMessageReceived(Uint8List conversationId, Uint8List msgId) async {
+    final message = await ChatMessageModel.getMessageById(
+      conversationId,
+      msgId,
+    );
+    if (message != null) {
+      setState(() {
+        messages.add(message);
+      });
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     _fetchMessages();
+    ClientRegistryManager.instance.then((instance) {
+      _clientRegistryManager = instance;
+    });
+    ClientRegistryManager.addNewMessageListener(_onMessageReceived);
+  }
+
+  @override
+  void dispose() {
+    super.dispose();
+    ClientRegistryManager.removeNewMessageListener(_onMessageReceived);
   }
 
   @override
@@ -91,22 +116,7 @@ class _ConversationState extends State<Conversation> {
             GestureDetector(
               onTap: () async {
                 if (messageInputValue.isNotEmpty) {
-                  final random = Random.secure();
-                  await widget.outbox.enqueue(
-                    contactId: widget.contact.id,
-                    msgId: Uint8List.fromList(
-                      List<int>.generate(32, (_) => random.nextInt(256)),
-                    ),
-                    payload: stringToIntList(messageInputValue),
-                  );
-                  await ChatMessageModel.addMessages(
-                    widget.conversationId,
-                    messageInputValue,
-                    true,
-                    DateTime.now(),
-                  );
-
-                  _fetchMessages();
+                  _onMessageSend(messageInputValue);
                 }
               },
               child: Icon(Icons.send_outlined),
