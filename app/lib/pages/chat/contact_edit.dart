@@ -4,9 +4,92 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:p2pchat/data/model/contact.dart';
 import 'package:p2pchat/theme/ios27/ios27_colors.dart';
+import 'package:p2pchat/theme/ios27/ios27_typography.dart';
 import 'package:p2pchat/widgets/avatar.dart';
 import 'package:p2pchat/widgets/fingerprint_box.dart';
 import 'package:registry_client/registry_client.dart';
+
+const Color _secondaryLabel = IOS27Colors.darkLabelSecondary;
+
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: IOS27Typography.footnote.copyWith(color: _secondaryLabel),
+    );
+  }
+}
+
+class _Row extends StatelessWidget {
+  const _Row({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 44,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
+          Text(
+            label,
+            style: IOS27Typography.body.copyWith(
+              color: IOS27Colors.darkLabelPrimary,
+            ),
+          ),
+          const Spacer(),
+          Flexible(
+            child: Text(
+              value,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.right,
+              style: IOS27Typography.body.copyWith(color: _secondaryLabel),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Card extends StatelessWidget {
+  const _Card({required this.rows});
+
+  final List<Widget> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: IOS27Colors.darkBackgroundSecondary,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0)
+              const Padding(
+                padding: EdgeInsets.only(left: 16),
+                child: SizedBox(
+                  height: 1,
+                  child: ColoredBox(color: IOS27Colors.darkSeparatorOpaque),
+                ),
+              ),
+            rows[i],
+          ],
+        ],
+      ),
+    );
+  }
+}
 
 class ContactEdit extends StatefulWidget {
   const ContactEdit({
@@ -30,17 +113,22 @@ class ContactEdit extends StatefulWidget {
 }
 
 class _ContactEditState extends State<ContactEdit> {
-  String? _newContactName;
+  late final TextEditingController _nameController = TextEditingController(
+    text: widget.contact.name,
+  );
 
   @override
-  void dispose() async {
+  void dispose() {
+    _nameController.dispose();
     super.dispose();
+  }
 
-    if (_newContactName != null && _newContactName != widget.contact.name) {
+  void _onNameChanged(String value) {
+    if (value != widget.contact.name) {
       unawaited(
         Contact.update(
           widget.contact.id,
-          _newContactName!,
+          value,
           widget.contact.contactCard.encode(),
           widget.contact.blocked,
         ),
@@ -48,158 +136,165 @@ class _ContactEditState extends State<ContactEdit> {
     }
   }
 
+  String _publishedText() {
+    final address = widget.address;
+    if (address == null) {
+      return '';
+    }
+    final timeDiff = DateTime.now().difference(address.publishedAt);
+    if (timeDiff.inSeconds < 60) {
+      return "${timeDiff.inSeconds} sec ago";
+    } else if (timeDiff.inMinutes < 60) {
+      return "${timeDiff.inMinutes} min ago";
+    } else if (timeDiff.inHours < 24) {
+      return "${timeDiff.inHours} hours ago";
+    } else if (timeDiff.inDays < 30) {
+      return "${timeDiff.inDays} days ago";
+    }
+    return DateFormat.yMMMd().format(address.publishedAt);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final timeText = DateFormat.yMMMMd().format(
+    final addedText = DateFormat.yMMMMd().format(
       DateTime.fromMillisecondsSinceEpoch(widget.contact.createdAtEpoch),
     );
 
-    String lastPublishedText = "";
-    if (widget.address != null) {
-      var timeDiff = DateTime.now().difference(widget.address!.publishedAt);
-      if (timeDiff.inSeconds < 60) {
-        lastPublishedText = "${timeDiff.inSeconds} sec ago.";
-      } else if (timeDiff.inMinutes < 60) {
-        lastPublishedText = "${timeDiff.inMinutes} min ago.";
-      } else if (timeDiff.inHours < 24) {
-        lastPublishedText = "${timeDiff.inHours} hours ago.";
-      } else {
-        final dayDiff = timeDiff.inDays;
-        if (dayDiff < 30) {
-          lastPublishedText = "$dayDiff day ago.";
-        } else if (dayDiff < 365) {
-          lastPublishedText = "${dayDiff % 30} months ago.";
-        } else {
-          lastPublishedText = "${dayDiff % 365} year ago.";
-        }
-      }
-    }
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 22, 16, 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Align(
-            alignment: AlignmentGeometry.centerLeft,
-            child: TextButton.icon(
-              onPressed: () async {
-                Navigator.of(context).pop();
-              },
-              icon: Icon(Icons.arrow_back_ios_outlined),
-              label: Text('Back'),
-            ),
-          ),
-          Avatar(
-            name: widget.contact.name ?? '',
-            size: 64,
-            isOnline: widget.isOnline,
-          ),
-          TextField(
-            controller: TextEditingController(text: widget.contact.name),
-            onChanged: (value) {
-              _newContactName = value;
-            },
-          ),
-          Text("Added $timeText"),
-
-          Text("Verification"),
-          FingerprintBox(
-            widget.contact.contactCard.id,
-            color: IOS27Colors.darkBackgroundSecondary,
-          ),
-
-          Text("Identity"),
-          Container(
-            width: double.infinity,
-            alignment: Alignment.centerLeft,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            decoration: BoxDecoration(
-              color: IOS27Colors.darkBackgroundSecondary,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(widget.contact.contactCard.id),
-          ),
-
-          Text('Network'),
-          Container(
-            width: double.infinity,
-            alignment: Alignment.centerLeft,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            decoration: BoxDecoration(
-              color: IOS27Colors.darkBackgroundSecondary,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Column(
-              children: [
-                Row(
+    return Scaffold(
+      backgroundColor: IOS27Colors.darkBackgroundPrimary,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => Navigator.of(context).pop(),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Align(
-                      alignment: AlignmentGeometry.centerLeft,
-                      child: Text('Last Address'),
+                    const Icon(
+                      Icons.chevron_left,
+                      color: IOS27Colors.blue,
+                      size: 28,
                     ),
-                    Align(
-                      alignment: AlignmentGeometry.centerRight,
-                      child: Text(
-                        widget.address != null
-                            ? widget.address!.address.host
-                            : '',
+                    Text(
+                      'Chats',
+                      style: IOS27Typography.body.copyWith(
+                        color: IOS27Colors.blue,
                       ),
                     ),
                   ],
                 ),
-                Container(
-                  decoration: BoxDecoration(
-                    border: BoxBorder.all(
-                      width: 1,
-                      color: IOS27Colors.darkFillTertiary,
-                    ),
+              ),
+              const SizedBox(height: 12),
+              Center(
+                child: Avatar(
+                  name: widget.contact.name ?? '',
+                  size: 80,
+                  isOnline: widget.isOnline,
+                ),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: _nameController,
+                textAlign: TextAlign.center,
+                onChanged: _onNameChanged,
+                style: IOS27Typography.title1Emphasized.copyWith(
+                  color: IOS27Colors.darkLabelPrimary,
+                ),
+                decoration: const InputDecoration(
+                  isDense: true,
+                  filled: false,
+                  border: InputBorder.none,
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                "Added $addedText, scanned in person",
+                textAlign: TextAlign.center,
+                style: IOS27Typography.footnote.copyWith(
+                  color: _secondaryLabel,
+                ),
+              ),
+              const SizedBox(height: 28),
+              const _SectionLabel('VERIFICATION'),
+              const SizedBox(height: 5),
+              FingerprintBox(
+                widget.contact.contactCard.id,
+                color: IOS27Colors.darkBackgroundSecondary,
+              ),
+              const SizedBox(height: 27),
+              const _SectionLabel('IDENTITY'),
+              const SizedBox(height: 5),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: IOS27Colors.darkBackgroundSecondary,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  widget.contact.contactCard.id,
+                  style: IOS27Typography.subheadline.copyWith(
+                    color: IOS27Colors.darkLabelPrimary,
                   ),
                 ),
-                Row(
-                  children: [
-                    Align(
-                      alignment: AlignmentGeometry.centerLeft,
-                      child: Text('Published'),
-                    ),
-                    Align(
-                      alignment: AlignmentGeometry.centerRight,
-                      child: Text(lastPublishedText),
-                    ),
-                  ],
-                ),
-
-                Container(
-                  width: double.infinity,
-                  alignment: Alignment.centerLeft,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  decoration: BoxDecoration(
-                    color: IOS27Colors.darkBackgroundSecondary,
-                    borderRadius: BorderRadius.circular(12),
+              ),
+              const SizedBox(height: 27),
+              const _SectionLabel('NETWORK'),
+              const SizedBox(height: 5),
+              _Card(
+                rows: [
+                  _Row(
+                    label: 'Last Address',
+                    value: widget.address?.address.host ?? 'Unknown',
                   ),
-                  child: TextButton(
+                  _Row(label: 'Published', value: _publishedText()),
+                ],
+              ),
+              const SizedBox(height: 28),
+              _Card(
+                rows: [
+                  TextButton(
                     onPressed: widget.onRescanClick,
-                    child: Text('Scan Again'),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      minimumSize: const Size.fromHeight(44),
+                      alignment: Alignment.center,
+                    ),
+                    child: const Text('Scan Again in Person'),
                   ),
-                ),
-
-                Container(
-                  width: double.infinity,
-                  alignment: Alignment.centerLeft,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  decoration: BoxDecoration(
-                    color: IOS27Colors.darkBackgroundSecondary,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: TextButton(
+                ],
+              ),
+              const SizedBox(height: 16),
+              _Card(
+                rows: [
+                  TextButton(
                     onPressed: widget.onDeleteClick,
-                    child: Text("Remove Contact"),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      minimumSize: const Size.fromHeight(44),
+                      alignment: Alignment.center,
+                      foregroundColor: IOS27Colors.red,
+                    ),
+                    child: const Text('Remove Contact'),
                   ),
+                ],
+              ),
+              const SizedBox(height: 5),
+              Text(
+                "Removing deletes this contact's keys. Adding them back "
+                "requires another in-person scan.",
+                style: IOS27Typography.footnote.copyWith(
+                  color: _secondaryLabel,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
