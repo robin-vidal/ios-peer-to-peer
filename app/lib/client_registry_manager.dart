@@ -203,9 +203,20 @@ class ClientRegistryManager {
   void connectToContacts(List<Contact> contacts) {
     for (var contact in contacts) {
       if (_sessionTable[contact.id] == null) {
-        _peerDialer.connect(contact.id);
+        try {
+          _peerDialer.connect(contact.id);
+        } on PeerUnreachableException {
+          /* No Session created. */
+        }
       }
     }
+  }
+
+  void closeSession(Contact contact) async {
+    final session = sessionOf(contact);
+
+    await session?.close();
+    _contactConversation.remove(contact);
   }
 
   Future<void> sendMessage(Contact recipient, String message) async {

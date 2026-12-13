@@ -1,6 +1,7 @@
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:p2pchat/client_registry_manager.dart';
 import 'package:p2pchat/data/model/contact.dart';
 import 'package:p2pchat/pages/scan/scan_view_model.dart';
 import 'package:p2pchat/theme/ios27/ios27_colors.dart';
@@ -76,6 +77,8 @@ class _ScanState extends State<Scan> {
       return;
     }
 
+    final client = await ClientRegistryManager.instance;
+
     if (await Contact.hasFingerprint(scanViewModel.scannedFingerprint!)) {
       Fluttertoast.showToast(
         msg: 'This contact is already in contacts.',
@@ -85,19 +88,27 @@ class _ScanState extends State<Scan> {
         fontSize: 16.0,
       );
     } else {
+      String contactId;
+
       if (widget.toUpdate != null) {
+        client.closeSession(widget.toUpdate!);
         await Contact.update(
           widget.toUpdate!.id,
           scanViewModel.nameText,
           scanViewModel.scannedFingerprint!,
           widget.toUpdate!.blocked,
         );
+        contactId = widget.toUpdate!.id;
       } else {
-        await Contact.insert(
-          ContactCard.decode(scanViewModel.scannedFingerprint!),
-          scanViewModel.nameText,
+        final newContactCard = ContactCard.decode(
+          scanViewModel.scannedFingerprint!,
         );
+        await Contact.insert(newContactCard, scanViewModel.nameText);
+        contactId = newContactCard.id;
       }
+
+      final newContact = await Contact.getContactById(contactId);
+      client.connectToContacts([newContact!]);
 
       Fluttertoast.showToast(
         msg: 'Contact ${scanViewModel.nameText} added.',
