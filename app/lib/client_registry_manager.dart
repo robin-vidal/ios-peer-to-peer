@@ -122,6 +122,7 @@ class ClientRegistryManager {
               final results = await ledger.receive(event.payload);
               for (var message in results.delivered) {
                 await ChatMessageModel.addMessages(
+                  message.msgId,
                   message.conversationId,
                   message.text,
                   false,
@@ -229,7 +230,8 @@ class ClientRegistryManager {
       payload: outgoingMessage.payload,
     );
 
-    ChatMessageModel.addMessages(
+    await ChatMessageModel.addMessages(
+      outgoingMessage.msgId,
       outgoingMessage.conversationId,
       message,
       true,

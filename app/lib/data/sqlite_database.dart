@@ -15,7 +15,7 @@ class SqliteDatabase {
       createdAt INTEGER NOT NULL
 );''');
     await db.execute('''CREATE TABLE ChatMessage (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id STRING PRIMARY KEY,
   conversationId STRING NOT NULL,
   message STRING NOT NULL,
   byUser INTEGER NOT NULL,
