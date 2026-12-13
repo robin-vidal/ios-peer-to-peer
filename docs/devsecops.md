@@ -123,6 +123,50 @@ On a pull request, a first `changes` job runs only the scanners of the areas the
 - **Alternatives:** Semgrep's Swift rules, without data flow.
 - **MASVS:** CRYPTO-2 (enclave key handling), partly STORAGE-1 (Keychain use) and PLATFORM-1 (platform channel handler).
 
+## Build and test (`.github/workflows/build-and-test.yml`)
+
+- **Checks:** that the code builds, passes its analysers and passes its tests. Job `go`: `go build`, `go vet` and `go test -race` over `registry-server`. Job `dart`: `dart analyze --fatal-infos` and the tests of `client`, including an integration test against a real registry server. Job `flutter`: `flutter analyze` and the tests of `app`.
+- **Runs:** on every pull request to `main` and every push to `main`, filtered like code scanning: `go` for `registry-server/`, `dart` for `client/` or `registry-server/`, `flutter` for `app/` or `client/`. A change to the workflows runs all three.
+- **Fails when:** a build, an analyser or a test fails, or a test was skipped: `refuse-skipped-tests.sh` reads the test report, so a test cannot be disabled quietly. The three jobs are required checks of `protect-main`.
+- **Why it is security evidence:** the properties the scanners cannot see are proven here. The session key schedule is checked against values computed by an independent implementation; forged signatures, substituted keys and replayed handshakes are refused in `peer_handshake_test.dart`; the decoders refuse truncated and malformed input in `frame_test.dart`, `address_blob_test.dart` and `chat_message_test.dart`.
+- **Alternatives:** none considered; there is no coverage threshold.
+- **MASVS:** CRYPTO-1 and CODE-4, partly, through the tests above.
+
+## Dependency updates: Dependabot
+
+- **Intended role:** Dependabot security updates, which open a pull request bumping a vulnerable dependency to the first fixed version as soon as an advisory is published. Routine version updates were turned off in #157: only security fixes are wanted.
+- **Current state: off.** Dependabot alerts are disabled on the repository (the API answers so on 13/12/2026), and security updates cannot run without them. Nothing opens a fix today; osv-scanner still detects vulnerable dependencies. Turning them on needs a repository admin: Settings, Code security, Dependabot alerts, then Dependabot security updates.
+- **Alternatives:** Renovate, which can also update the tool versions pinned in the workflow `env`, which Dependabot cannot read.
+- **MASVS:** CODE-3, once enabled.
+
+## Release (`.github/workflows/release.yml`)
+
+- **Checks:** that a release comes from a valid tag. `verify-release-tag.sh` refuses a tag that is not `vX.Y.Z`, not annotated, or not on `main`.
+- **Runs:** on a pushed tag matching `v[0-9]+.[0-9]+.[0-9]+`. Job `verify` runs the script, job `build` builds the app on macOS with `flutter build ios --release --no-codesign` and packages it as `p2pchat-vX.Y.Z.ipa` with its SHA-256, job `release` publishes the GitHub release. Only `release` holds `contents: write`.
+- **Fails when:** the tag check or the build fails; no release is created then.
+- **Limits:** the IPA is unsigned and cannot be installed as is. Its SHA-256 is published next to it, but nothing attests which workflow run built it.
+- **Alternatives:** a signed IPA, which needs the Apple certificate and provisioning profile as repository secrets; build provenance attestations (`actions/attest-build-provenance`).
+- **MASVS:** none, release integrity.
+
+## Run by hand for the audit
+
+These produce findings, so their output stays in the untracked `audit/` folder and reaches the teaching staff only in the encrypted archive of #55.
+
+### SBOM: `tools/sbom.sh`
+
+- **Checks:** builds a CycloneDX SBOM per component with syft, marks the packages only dev dependencies pull in (from `pub deps --json`), then runs osv-scanner over each SBOM, govulncheck over the server and `pub outdated` over the Dart components. `GENERATED.md` records the command behind each file, the tool versions and the commit (#53).
+- **Runs:** by hand, before the handover, writing to `audit/sbom/`.
+- **Fails when:** `audit/` is not ignored by git or holds tracked files, a tool is missing, or a tool crashes.
+- **Alternatives:** cdxgen, which needs Node.js; cyclonedx-gomod, Go only; the SPDX export of the GitHub dependency graph, which does not tell dev dependencies apart.
+- **MASVS:** CODE-3.
+
+### MobSF: binary analysis of the release IPA
+
+- **Checks:** the built IPA rather than the source: Info.plist and App Transport Security settings, entitlements, binary protections, strings in the binary.
+- **Runs:** by hand, on the IPA of a release (MobSF 4.7.2 on `v1.0.0`). The report is in `audit/`.
+- **Alternatives:** none in CI; MobSF needs its own server.
+- **MASVS:** NETWORK-1 and CODE-1, partly, from the IPA's configuration.
+
 ## Coverage
 
 | Codebase | Own code | Dependencies |
