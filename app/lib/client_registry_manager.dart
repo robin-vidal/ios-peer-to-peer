@@ -27,14 +27,12 @@ class ClientRegistryManager {
     required this._client,
     required this._sessionTable,
     required this._contactConversation,
-    required this._appIdentity,
   });
 
   static ClientRegistryManager? _instance;
   static final List<NewMessageListner> _newMessageListeners = [];
   static final List<AckListener> _ackListeners = [];
 
-  final Identity _appIdentity;
   final RegistryClient _client;
   final PeerListener _peerListener;
   final PeerDialer _peerDialer;
@@ -183,7 +181,6 @@ class ClientRegistryManager {
       client: client,
       sessionTable: sessionTable,
       contactConversation: contactConversation,
-      appIdentity: appIdentity,
     );
   }
 
