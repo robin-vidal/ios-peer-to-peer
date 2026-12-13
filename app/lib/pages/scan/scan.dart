@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -41,7 +43,7 @@ class _ScanState extends State<Scan> {
   void dispose() {
     scanViewModel.removeListener(_onScanViewModelChanged);
     scanViewModel.dispose();
-    controller.dispose();
+    unawaited(controller.dispose());
     super.dispose();
   }
 
@@ -51,25 +53,27 @@ class _ScanState extends State<Scan> {
     }
 
     _sheetOpen = true;
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: IOS27Colors.darkBackgroundSecondary,
-      barrierColor: const Color(0x73000000),
-      showDragHandle: false,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(10)),
-      ),
-      builder: (sheetContext) => _NewContactSheet(
-        contact: widget.toUpdate,
-        scanViewModel: scanViewModel,
-        card: ContactCard.decode(scanViewModel.scannedFingerprint!),
-        onAdd: () => _addContact(sheetContext),
-      ),
-    ).whenComplete(() {
-      _sheetOpen = false;
-      scanViewModel.handleCancel();
-    });
+    unawaited(
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: IOS27Colors.darkBackgroundSecondary,
+        barrierColor: const Color(0x73000000),
+        showDragHandle: false,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(10)),
+        ),
+        builder: (sheetContext) => _NewContactSheet(
+          contact: widget.toUpdate,
+          scanViewModel: scanViewModel,
+          card: ContactCard.decode(scanViewModel.scannedFingerprint!),
+          onAdd: () => _addContact(sheetContext),
+        ),
+      ).whenComplete(() {
+        _sheetOpen = false;
+        scanViewModel.handleCancel();
+      }),
+    );
   }
 
   Future<void> _addContact(BuildContext sheetContext) async {
@@ -80,7 +84,7 @@ class _ScanState extends State<Scan> {
     final client = await ClientRegistryManager.instance;
 
     if (await Contact.hasFingerprint(scanViewModel.scannedFingerprint!)) {
-      Fluttertoast.showToast(
+      await Fluttertoast.showToast(
         msg: 'This contact is already in contacts.',
         toastLength: Toast.LENGTH_SHORT,
         gravity: ToastGravity.CENTER,
@@ -110,7 +114,7 @@ class _ScanState extends State<Scan> {
       final newContact = await Contact.getContactById(contactId);
       client.connectToContacts([newContact!]);
 
-      Fluttertoast.showToast(
+      await Fluttertoast.showToast(
         msg: 'Contact ${scanViewModel.nameText} added.',
         toastLength: Toast.LENGTH_SHORT,
         gravity: ToastGravity.CENTER,

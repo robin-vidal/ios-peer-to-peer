@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:p2pchat/app_identity.dart';
@@ -33,14 +35,16 @@ class _ChatState extends State<Chat> {
     super.initState();
     chatViewModel = ChatViewModel();
     chatViewModel.addListener(_onViewModelChanged);
-    chatViewModel.connect().then((_) => _onViewModelChanged());
-    chatViewModel.refreshContact();
+    unawaited(chatViewModel.connect().then((_) => _onViewModelChanged()));
+    unawaited(chatViewModel.refreshContact());
 
-    getAppIdentity().then((identity) {
-      setState(() {
-        _appIdentity = identity!;
-      });
-    });
+    unawaited(
+      getAppIdentity().then((identity) {
+        setState(() {
+          _appIdentity = identity!;
+        });
+      }),
+    );
   }
 
   void _onViewModelChanged() {
@@ -208,7 +212,7 @@ class _ChatState extends State<Chat> {
                                 onDeleteClick: () async {
                                   navigator.pop();
                                   await Contact.delete(contact.id);
-                                  chatViewModel.refreshContact();
+                                  await chatViewModel.refreshContact();
                                 },
                               ),
                             ),

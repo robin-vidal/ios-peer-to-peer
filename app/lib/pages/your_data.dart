@@ -170,8 +170,8 @@ class YourData extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: PrimaryButton(
-                onPressed: () {
-                  _onAgree(context);
+                onPressed: () async {
+                  await _onAgree(context);
                 },
                 child: const Text('Agree and Continue'),
               ),

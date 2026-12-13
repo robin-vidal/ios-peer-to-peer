@@ -70,8 +70,9 @@ class PeerDialer {
     if (running != null) {
       return running;
     }
+    // ignore: discarded_futures
     final attempt = _connectWithRetry(contactId).whenComplete(() {
-      _inFlight.remove(contactId);
+      _inFlight.remove(contactId); // ignore: discarded_futures
     });
     _inFlight[contactId] = attempt;
     return attempt;

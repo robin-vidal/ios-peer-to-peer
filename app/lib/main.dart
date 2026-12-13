@@ -15,9 +15,9 @@ import 'package:registry_client/registry_client.dart';
 import 'package:p2pchat/pages/splash_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   runApp(const MyApp());
 }
 
@@ -51,9 +51,17 @@ class Home extends StatelessWidget {
 
   Future<void> _handleDeleteAll(BuildContext buildContext) async {
     final dir = await getApplicationSupportDirectory();
-    SqliteDatabase.deleteDatabaseFile();
-    File(join(dir.path, 'outbook.json')).delete();
-    Directory(join(dir.path, 'ledger')).delete();
+    await SqliteDatabase.deleteDatabaseFile();
+
+    final outbox = File(join(dir.path, 'outbox.json'));
+    if (await outbox.exists()) {
+      await outbox.delete();
+    }
+
+    final ledger = Directory(join(dir.path, 'ledger'));
+    if (await ledger.exists()) {
+      await ledger.delete(recursive: true);
+    }
 
     final shared = await SharedPreferences.getInstance();
     await shared.clear();
@@ -84,8 +92,8 @@ class Home extends StatelessWidget {
         shortFingerprint: identity.id,
         registry: "$registryHost:$registryPort",
         pinnedCertificat: registryPineedCertificat,
-        onDeleteClick: () {
-          _handleDeleteAll(context);
+        onDeleteClick: () async {
+          await _handleDeleteAll(context);
         },
       ),
     );
