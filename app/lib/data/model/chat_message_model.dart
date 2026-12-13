@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:p2pchat/data/sqlite_database.dart';
 import 'package:p2pchat/secure_enclave_signing.dart';
-import 'package:p2pchat/utils.dart';
 import 'package:registry_client/registry_client.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -32,16 +31,8 @@ class ChatMessageModel {
     Map<String, Object?> row,
   ) {
     final conversationId = base64.decode(row['conversationId'] as String);
-    final ciphertext = base64.decode(row['message'] as String);
-
-    final intMessage = aesGcmOpen(
-      key: key,
-      nonce: Uint8List(gcmNonceLength),
-      associatedData: conversationId,
-      ciphertext: ciphertext,
-    );
-
-    final message = utf8.decode(intMessage);
+    final codec = EncryptedBlobCodec(key: key, context: conversationId);
+    final message = codec.open(row['message'] as String);
 
     return ChatMessageModel._(
       id: base64.decode(row['id'] as String),
@@ -105,19 +96,15 @@ class ChatMessageModel {
     final key = await _signing.getOrCreateStorageKey();
     final database = await _db.getDb();
 
-    final encryptedMessage = aesGcmSeal(
-      key: key,
-      nonce: Uint8List(gcmNonceLength),
-      associatedData: conversationId,
-      plaintext: stringToIntList(message),
-    );
+    final codec = EncryptedBlobCodec(key: key, context: conversationId);
+    final envelope = codec.seal(message);
 
     await database.insert(
       "ChatMessage",
       {
         "id": base64.encode(msgId),
         "conversationId": base64.encode(conversationId),
-        "message": base64.encode(encryptedMessage),
+        "message": envelope,
         "byUser": byUser ? 1 : 0,
         "ack": byUser ? 0 : 1,
         "timestamp": timestamp.millisecondsSinceEpoch,
