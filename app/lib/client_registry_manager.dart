@@ -89,13 +89,7 @@ class ClientRegistryManager {
         final session = sessionTable[contactId]!;
 
         for (var entry in entries) {
-          final message = await composeMessage(
-            author: appIdentity,
-            recipient: contact.contactCard,
-            seq: 1,
-            body: entry.payload,
-          );
-          await session.send(FrameType.message, message.payload);
+          await session.send(FrameType.message, entry.payload);
         }
       },
     );
