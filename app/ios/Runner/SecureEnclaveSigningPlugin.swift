@@ -206,8 +206,9 @@ final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
     let signingStatus = deleteStoredValue(account: Self.signingKeychainAccount)
     let agreementStatus = deleteStoredValue(account: Self.agreementKeychainAccount)
     let baselineStatus = deleteStoredValue(account: Self.identityBaselineKeychainAccount)
+    let storageStatus = deleteStoredValue(account: Self.storageKeychainAccount)
     if isDeleted(signingStatus) && isDeleted(agreementStatus)
-        && isDeleted(baselineStatus) {
+        && isDeleted(baselineStatus) && isDeleted(storageStatus) {
       result(true)
       return
     }
@@ -218,6 +219,7 @@ final class SecureEnclaveSigningPlugin: NSObject, FlutterPlugin {
         "signingStatus": signingStatus,
         "agreementStatus": agreementStatus,
         "baselineStatus": baselineStatus,
+        "storageStatus": storageStatus,
       ]
     ))
   }
