@@ -20,6 +20,29 @@ This document explains which security tools run in CI, why each one was chosen, 
 
 **The threat model is stated honestly.** The code is public, so anyone can run the same tools and reproduce the findings. Keeping alerts private avoids publishing a sorted list with our triage notes; it does not make weaknesses secret. Fixing quickly is the protection.
 
+## Secrets
+
+A secret pushed to a public repository is burned: removing the commit afterwards does not take it back. Two layers look for secrets: GitHub refuses known tokens at push time, and gitleaks scans the whole history in CI for what GitHub does not recognise.
+
+### GitHub secret scanning and push protection
+
+- **Checks:** every push against GitHub's provider patterns: tokens and keys issued by GitHub, cloud providers and other services. Push protection refuses the push itself, so the secret never reaches the repository; secret scanning reports what got through.
+- **Runs:** on GitHub's side, on every push to every branch. Nothing in the workflows. Both are on by default for a public repository (#99).
+- **Fails when:** a push carries a detected provider secret. Bypassing the block requires an explicit reason, recorded by GitHub.
+- **Evidence:** in #99 a well formed but worthless GitHub token was refused at push, and a review of the whole history found nothing.
+- **Limits:** provider patterns only. A private key is a non provider pattern, which the free tier cannot enable: in #99 a P-256 private key in PEM was neither blocked nor reported, and private keys are exactly the kind of secret this project handles. `.gitignore` and gitleaks are the defences for them.
+- **Alternatives:** GitHub Secret Protection, a paid product, adds non provider patterns. A gitleaks pre-commit hook would stop a key before it is pushed, but depends on every developer installing it.
+- **MASVS:** CRYPTO-2, partly: no key material committed to the code base.
+
+### gitleaks: secrets in the whole history
+
+- **Checks:** every commit of every branch with the default gitleaks rules, private keys included, which covers the gap of the free secret scanning.
+- **Runs:** job `gitleaks` of `code-scanning.yaml`, on every pull request and every full scan, with no path filter, over the full history (`fetch-depth: 0`). `--redact` keeps each secret out of the public log and out of the SARIF, uploaded under the category `gitleaks`.
+- **Job fails when:** the download does not match its pinned SHA-256, gitleaks crashes, or its SARIF is invalid. A finding does not fail the job (`--exit-code 0`), like every other scanner.
+- **Limits:** gitleaks is not part of the `protect-main` code scanning rule, so an alert does not block a merge. It also runs after the push: a secret it finds is already public and must be rotated, not only deleted. Alerts are triaged in #51.
+- **Alternatives:** trufflehog checks whether a found credential is live against the provider, which matters little for keys this project generates itself. The gitleaks GitHub Action needs a licence for organisations; the binary is installed and pinned instead, like shellcheck.
+- **MASVS:** CRYPTO-2, partly.
+
 ## Code scanning (`.github/workflows/code-scanning.yaml`)
 
 **Triggers:** every pull request, every push to `main`, weekly on Monday at 06:17 UTC (vulnerabilities are published against dependencies that did not change), and manually. A push to `main`, the schedule and a manual run are full scans: every job runs.
@@ -108,6 +131,7 @@ On a pull request, a first `changes` job runs only the scanners of the areas the
 | Client and app (Dart) | Semgrep, custom rules only | osv-scanner |
 | Enclave plugin (Swift) | CodeQL, from #31 | osv-scanner |
 | Workflows and scripts | actionlint, shellcheck | n/a |
+| Secrets, whole repository | push protection, gitleaks | n/a |
 
 ## MASVS control → tool
 
