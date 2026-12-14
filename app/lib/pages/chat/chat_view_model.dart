@@ -26,4 +26,16 @@ class ChatViewModel extends ChangeNotifier {
 
     notifyListeners();
   }
+
+  void onPeersSessionChange() {
+    notifyListeners();
+  }
+
+  bool isContactOnline(Contact contact) {
+    if (_client != null) {
+      return _client!.sessionOf(contact) != null;
+    }
+
+    return false;
+  }
 }

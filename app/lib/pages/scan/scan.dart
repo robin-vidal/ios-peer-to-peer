@@ -92,8 +92,6 @@ class _ScanState extends State<Scan> {
         fontSize: 16.0,
       );
     } else {
-      String contactId;
-
       if (widget.toUpdate != null) {
         client.closeSession(widget.toUpdate!);
         await Contact.update(
@@ -102,17 +100,12 @@ class _ScanState extends State<Scan> {
           scanViewModel.scannedFingerprint!,
           widget.toUpdate!.blocked,
         );
-        contactId = widget.toUpdate!.id;
       } else {
         final newContactCard = ContactCard.decode(
           scanViewModel.scannedFingerprint!,
         );
         await Contact.insert(newContactCard, scanViewModel.nameText);
-        contactId = newContactCard.id;
       }
-
-      final newContact = await Contact.getContactById(contactId);
-      client.connectToContacts([newContact!]);
 
       await Fluttertoast.showToast(
         msg: 'Contact ${scanViewModel.nameText} added.',

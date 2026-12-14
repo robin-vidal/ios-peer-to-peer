@@ -32,8 +32,6 @@ migrate_working_dir/
 .pub/
 /build/
 /coverage/
-config*.json
-!config.example.json
 
 # Symbolication related
 app.*.symbols

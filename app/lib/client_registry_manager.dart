@@ -12,12 +12,17 @@ import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:registry_client/registry_client.dart';
 
+const registryHost = String.fromEnvironment("REGISTRY_HOST");
+const registryPort = int.fromEnvironment("REGISTRY_PORT");
+const pinnedSha256 = String.fromEnvironment("REGISTRY_PINNED_CERIFICAT");
+
 typedef NewMessageListner = void Function(
   Uint8List conversationId,
   Uint8List messageId,
 );
 
 typedef AckListener = void Function(Uint8List conversationId, Uint8List msgId);
+typedef SessionChangeListener = void Function();
 
 class ClientRegistryManager {
   ClientRegistryManager._({
@@ -33,6 +38,7 @@ class ClientRegistryManager {
   static ClientRegistryManager? _instance;
   static final List<NewMessageListner> _newMessageListeners = [];
   static final List<AckListener> _ackListeners = [];
+  static final List<SessionChangeListener> _sessionListeners = [];
 
   final RegistryClient _client;
   final PeerListener _peerListener;
@@ -48,24 +54,32 @@ class ClientRegistryManager {
     return (await Contact.getContactById(contactId))?.contactCard;
   }
 
+  static Future<RegistryClient> _connectUntilSuccess(
+    Identity appIdentity,
+  ) async {
+    while (true) {
+      try {
+        return await RegistryClient.connect(
+          host: registryHost,
+          port: registryPort,
+          pinnedSha256: pinnedSha256,
+          identity: appIdentity,
+        );
+      } on Exception {
+        /**An error occured while try to connect to the client. */
+      }
+    }
+  }
+
   static Future<void> _setupInstance() async {
     final appIdentity = await getAppIdentity();
     final clientAddress = await localPeerAddress(port: await findUnusedPort());
     final dir = await getApplicationSupportDirectory();
 
-    final registryHost = String.fromEnvironment("REGISTRY_HOST");
-    final registryPort = String.fromEnvironment("REGISTRY_PORT");
-    final pinnedSha256 = String.fromEnvironment("REGISTRY_PINNED_CERIFICAT");
-
     final sessionTable = SessionTable();
     final localStore = LocalStore();
 
-    final client = await RegistryClient.connect(
-      host: registryHost,
-      port: int.parse(registryPort),
-      pinnedSha256: pinnedSha256,
-      identity: appIdentity!,
-    );
+    final client = await _connectUntilSuccess(appIdentity!);
 
     final ledgerStore = await localStore.openLedgerStore(
       Directory(join(dir.path, 'ledger')),
@@ -159,10 +173,14 @@ class ClientRegistryManager {
       lookup: (contactId) async {
         final contact = await Contact.getContactById(contactId);
         if (contact != null) {
-          final signedPeerAddress = await client.fetchAddress(
-            of: contact.contactCard,
-          );
-          return signedPeerAddress?.address;
+          try {
+            final signedPeerAddress = await client.fetchAddress(
+              of: contact.contactCard,
+            );
+            return signedPeerAddress?.address;
+          } on ProtocolException {
+            return null;
+          }
         }
 
         return null;
@@ -178,6 +196,8 @@ class ClientRegistryManager {
       sessionTable: sessionTable,
       contactConversation: contactConversation,
     );
+
+    unawaited(Future.doWhile(_tryConnectAllContacts));
   }
 
   static Future<ClientRegistryManager> get instance async {
@@ -196,11 +216,33 @@ class ClientRegistryManager {
     return _sessionTable[contact.id];
   }
 
-  void connectToContacts(List<Contact> contacts) {
-    for (var contact in contacts) {
-      if (_sessionTable[contact.id] == null) {
-        unawaited(_connectIgnoringUnreachable(contact.id));
+  static Future<bool> _tryConnectAllContacts() async {
+    if (_instance == null) {
+      return false;
+    }
+
+    final contacts = await Contact.getContacts();
+    final connectionFutures = <Future<void>>[];
+
+    try {
+      for (var contact in contacts) {
+        if (_instance!.sessionOf(contact) == null) {
+          connectionFutures.add(
+            _instance!._connectIgnoringUnreachable(contact.id),
+          );
+        }
       }
+
+      await Future.wait(connectionFutures);
+
+      for (var listener in _sessionListeners) {
+        listener();
+      }
+
+      await Future.delayed(Duration(seconds: 10));
+      return true;
+    } on Exception {
+      return false;
     }
   }
 
@@ -259,11 +301,19 @@ class ClientRegistryManager {
     _ackListeners.add(listener);
   }
 
+  static void addSessionChangeListener(SessionChangeListener listener) {
+    _sessionListeners.add(listener);
+  }
+
   static bool removeNewMessageListener(NewMessageListner listener) {
     return _newMessageListeners.remove(listener);
   }
 
   static bool removeAckListener(AckListener listener) {
     return _ackListeners.remove(listener);
+  }
+
+  static bool removeSessionChangeListener(SessionChangeListener listener) {
+    return _sessionListeners.remove(listener);
   }
 }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:p2pchat/app_identity.dart';
+import 'package:p2pchat/client_registry_manager.dart';
 import 'package:p2pchat/data/model/contact.dart';
 import 'package:p2pchat/pages/chat/chat_view_model.dart';
 import 'package:p2pchat/pages/chat/contact_edit.dart';
@@ -14,6 +15,7 @@ import 'package:p2pchat/widgets/avatar.dart';
 import 'package:registry_client/registry_client.dart';
 
 const Color _secondaryLabel = IOS27Colors.darkLabelSecondary;
+const String _registryHost = String.fromEnvironment('REGISTRY_HOST');
 
 class Chat extends StatefulWidget {
   const Chat({super.key});
@@ -27,7 +29,6 @@ class _ChatState extends State<Chat> {
 
   bool _isEdit = false;
   String _filter = "";
-  final String _registryHost = String.fromEnvironment('REGISTRY_HOST');
   late final Identity _appIdentity;
 
   @override
@@ -45,6 +46,10 @@ class _ChatState extends State<Chat> {
         });
       }),
     );
+
+    ClientRegistryManager.addSessionChangeListener(
+      chatViewModel.onPeersSessionChange,
+    );
   }
 
   void _onViewModelChanged() {
@@ -56,6 +61,9 @@ class _ChatState extends State<Chat> {
   @override
   void dispose() {
     chatViewModel.removeListener(_onViewModelChanged);
+    ClientRegistryManager.removeSessionChangeListener(
+      chatViewModel.onPeersSessionChange,
+    );
     super.dispose();
   }
 
@@ -199,7 +207,9 @@ class _ChatState extends State<Chat> {
                             MaterialPageRoute(
                               builder: (_) => ContactEdit(
                                 contact: contact,
-                                isOnline: false,
+                                isOnline: chatViewModel.isContactOnline(
+                                  contact,
+                                ),
                                 onRescanClick: () {
                                   navigator
                                     ..pop()
@@ -233,7 +243,11 @@ class _ChatState extends State<Chat> {
                           );
                         }
                       },
-                      child: _ContactRow(contact: contact, notifyNumber: 0),
+                      child: _ContactRow(
+                        contact: contact,
+                        notifyNumber: 0,
+                        isOnline: chatViewModel.isContactOnline(contact),
+                      ),
                     );
                   },
                   separatorBuilder: (_, _) => const Padding(
@@ -264,10 +278,15 @@ class _ChatState extends State<Chat> {
 }
 
 class _ContactRow extends StatelessWidget {
-  const _ContactRow({required this.contact, required this.notifyNumber});
+  const _ContactRow({
+    required this.contact,
+    required this.notifyNumber,
+    required this.isOnline,
+  });
 
   final Contact contact;
   final int notifyNumber;
+  final bool isOnline;
 
   @override
   Widget build(BuildContext context) {
@@ -296,7 +315,7 @@ class _ContactRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Avatar(name: contact.name ?? '', size: 52, isOnline: false),
+          Avatar(name: contact.name ?? '', size: 52, isOnline: isOnline),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

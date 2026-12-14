@@ -15,6 +15,8 @@ preferences. The agreement key remains software-backed and is persisted by the
 native platform plugin. The app checks hardware availability, initializes the
 identity at launch, and displays initialization errors.
 
+Config for the app must be write in .env file based on .env.example to be used in the run command.
+
 A software identity exists for development only, for example on the macOS
 demo device. It is chosen at compile time, never at run time: it needs a debug
 build and an explicit define, and it is compiled out of profile and release
@@ -26,7 +28,7 @@ Tests reach that branch through the `softwareIdentity` parameter of
 outside debug builds, so the suite passes with and without the define.
 
 ```sh
-flutter run --debug --dart-define=P2P_SOFTWARE_IDENTITY=true
+flutter run --debug --dart-define=P2P_SOFTWARE_IDENTITY=true --dart-define-from-file=.env
 ```
 
 Both paths derive the id the same way, from the two public keys.
@@ -37,5 +39,5 @@ Protocol and server: [docs/protocol.md](../docs/protocol.md). Dart SDK:
 ```sh
 flutter analyze
 flutter test
-flutter run
+flutter run --dart-define-from-file=.env
 ```

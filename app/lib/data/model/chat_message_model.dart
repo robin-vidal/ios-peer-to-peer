@@ -99,18 +99,14 @@ class ChatMessageModel {
     final codec = EncryptedBlobCodec(key: key, context: conversationId);
     final envelope = codec.seal(message);
 
-    await database.insert(
-      "ChatMessage",
-      {
-        "id": base64.encode(msgId),
-        "conversationId": base64.encode(conversationId),
-        "message": envelope,
-        "byUser": byUser ? 1 : 0,
-        "ack": byUser ? 0 : 1,
-        "timestamp": timestamp.millisecondsSinceEpoch,
-      },
-      conflictAlgorithm: ConflictAlgorithm.ignore,
-    );
+    await database.insert("ChatMessage", {
+      "id": base64.encode(msgId),
+      "conversationId": base64.encode(conversationId),
+      "message": envelope,
+      "byUser": byUser ? 1 : 0,
+      "ack": byUser ? 0 : 1,
+      "timestamp": timestamp.millisecondsSinceEpoch,
+    }, conflictAlgorithm: ConflictAlgorithm.ignore);
   }
 
   static Future<void> ackMessage(
@@ -134,5 +130,23 @@ class ChatMessageModel {
       where: "conversationId = ?",
       whereArgs: [base64.encode(conversationId)],
     );
+  }
+
+  static Future<DateTime?> getLastMessageTime(Uint8List conversationId) async {
+    final database = await _db.getDb();
+    final fetchedRow = await database.query(
+      "ChatMessage",
+      where: "conversationId = ?",
+      whereArgs: [base64.encode(conversationId)],
+      orderBy: "timestamp DESC",
+      limit: 1,
+    );
+
+    final row = fetchedRow.firstOrNull;
+    if (row != null) {
+      return DateTime.fromMillisecondsSinceEpoch(row['timestamp'] as int);
+    }
+
+    return null;
   }
 }
