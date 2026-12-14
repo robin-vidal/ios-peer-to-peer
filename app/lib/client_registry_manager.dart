@@ -22,6 +22,7 @@ typedef NewMessageListner = void Function(
 );
 
 typedef AckListener = void Function(Uint8List conversationId, Uint8List msgId);
+typedef SessionChangeListener = void Function();
 
 class ClientRegistryManager {
   ClientRegistryManager._({
@@ -37,6 +38,7 @@ class ClientRegistryManager {
   static ClientRegistryManager? _instance;
   static final List<NewMessageListner> _newMessageListeners = [];
   static final List<AckListener> _ackListeners = [];
+  static final List<SessionChangeListener> _sessionListeners = [];
 
   final RegistryClient _client;
   final PeerListener _peerListener;
@@ -194,6 +196,8 @@ class ClientRegistryManager {
       sessionTable: sessionTable,
       contactConversation: contactConversation,
     );
+
+    unawaited(Future.doWhile(_tryConnectAllContacts));
   }
 
   static Future<ClientRegistryManager> get instance async {
@@ -212,11 +216,33 @@ class ClientRegistryManager {
     return _sessionTable[contact.id];
   }
 
-  void connectToContacts(List<Contact> contacts) {
-    for (var contact in contacts) {
-      if (_sessionTable[contact.id] == null) {
-        unawaited(_connectIgnoringUnreachable(contact.id));
+  static Future<bool> _tryConnectAllContacts() async {
+    if (_instance == null) {
+      return false;
+    }
+
+    final contacts = await Contact.getContacts();
+    final connectionFutures = <Future<void>>[];
+
+    try {
+      for (var contact in contacts) {
+        if (_instance!.sessionOf(contact) == null) {
+          connectionFutures.add(
+            _instance!._connectIgnoringUnreachable(contact.id),
+          );
+        }
       }
+
+      await Future.wait(connectionFutures);
+
+      for (var listener in _sessionListeners) {
+        listener();
+      }
+
+      await Future.delayed(Duration(seconds: 10));
+      return true;
+    } on Exception {
+      return false;
     }
   }
 
@@ -275,11 +301,19 @@ class ClientRegistryManager {
     _ackListeners.add(listener);
   }
 
+  static void addSessionChangeListener(SessionChangeListener listener) {
+    _sessionListeners.add(listener);
+  }
+
   static bool removeNewMessageListener(NewMessageListner listener) {
     return _newMessageListeners.remove(listener);
   }
 
   static bool removeAckListener(AckListener listener) {
     return _ackListeners.remove(listener);
+  }
+
+  static bool removeSessionChangeListener(SessionChangeListener listener) {
+    return _sessionListeners.remove(listener);
   }
 }
