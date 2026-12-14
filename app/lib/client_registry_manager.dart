@@ -53,12 +53,18 @@ class ClientRegistryManager {
     final clientAddress = await localPeerAddress(port: await findUnusedPort());
     final dir = await getApplicationSupportDirectory();
 
-    final registryHost = String.fromEnvironment("REGISTRY_HOST");
-    final registryPort = String.fromEnvironment("REGISTRY_PORT");
-    final pinnedSha256 = String.fromEnvironment("REGISTRY_PINNED_CERIFICAT");
+    const registryHost = String.fromEnvironment("REGISTRY_HOST");
+    const registryPort = String.fromEnvironment("REGISTRY_PORT");
+    const pinnedSha256 = String.fromEnvironment("REGISTRY_PINNED_CERIFICAT");
 
     final sessionTable = SessionTable();
     final localStore = LocalStore();
+
+    print('------------------');
+    print(registryHost);
+    print(registryPort);
+    print(pinnedSha256);
+    print('------------------');
 
     final client = await RegistryClient.connect(
       host: registryHost,

@@ -14,6 +14,7 @@ import 'package:p2pchat/widgets/avatar.dart';
 import 'package:registry_client/registry_client.dart';
 
 const Color _secondaryLabel = IOS27Colors.darkLabelSecondary;
+const String _registryHost = String.fromEnvironment('REGISTRY_HOST');
 
 class Chat extends StatefulWidget {
   const Chat({super.key});
@@ -27,7 +28,6 @@ class _ChatState extends State<Chat> {
 
   bool _isEdit = false;
   String _filter = "";
-  final String _registryHost = String.fromEnvironment('REGISTRY_HOST');
   late final Identity _appIdentity;
 
   @override

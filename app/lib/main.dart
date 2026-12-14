@@ -79,9 +79,9 @@ class Home extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final registryHost = String.fromEnvironment("REGISTRY_HOST");
-    final registryPort = String.fromEnvironment("REGISTRY_PORT");
-    final registryPineedCertificat = String.fromEnvironment(
+    const registryHost = String.fromEnvironment("REGISTRY_HOST");
+    const registryPort = String.fromEnvironment("REGISTRY_PORT");
+    const registryPineedCertificat = String.fromEnvironment(
       "REGISTRY_PINNED_CERIFICAT",
     );
 
