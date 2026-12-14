@@ -8,6 +8,7 @@ import 'package:p2pchat/pages/my_card/my_card.dart';
 import 'package:p2pchat/pages/settings.dart';
 import 'package:p2pchat/secure_enclave_signing.dart';
 import 'package:p2pchat/theme/ios27/ios27_theme.dart';
+import 'package:p2pchat/utils.dart';
 import 'package:p2pchat/widgets/bottom_nav_bar.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
@@ -89,7 +90,10 @@ class Home extends StatelessWidget {
       homeWidget: Chat(),
       codeWidget: MyCard(188),
       settingsWidget: Settings(
-        shortFingerprint: identity.id,
+        shortFingerprint: groupCharacters(
+          identity.id.substring(0, 8),
+          4,
+        ).toUpperCase(),
         registry: "$registryHost:$registryPort",
         pinnedCertificat: registryPineedCertificat,
         onDeleteClick: () async {

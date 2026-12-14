@@ -60,12 +60,6 @@ class ClientRegistryManager {
     final sessionTable = SessionTable();
     final localStore = LocalStore();
 
-    print('------------------');
-    print(registryHost);
-    print(registryPort);
-    print(pinnedSha256);
-    print('------------------');
-
     final client = await RegistryClient.connect(
       host: registryHost,
       port: int.parse(registryPort),

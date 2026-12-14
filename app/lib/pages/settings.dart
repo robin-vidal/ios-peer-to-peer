@@ -52,6 +52,7 @@ class _Row extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
+            flex: 3,
             child: Text(
               label,
               style: IOS27Typography.body.copyWith(
@@ -60,9 +61,14 @@ class _Row extends StatelessWidget {
             ),
           ),
           if (value != null)
-            Text(
-              value!,
-              style: IOS27Typography.body.copyWith(color: _secondaryLabel),
+            Expanded(
+              flex: 7,
+              child: Text(
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.end,
+                value!,
+                style: IOS27Typography.body.copyWith(color: _secondaryLabel),
+              ),
             ),
           const SizedBox(width: 4),
           const Icon(
@@ -138,7 +144,9 @@ class Settings extends StatelessWidget {
           const SizedBox(height: 13),
           const _SectionLabel('IDENTITY'),
           const SizedBox(height: 5),
-          _Card(rows: [_Row(label: 'My Card', value: shortFingerprint)]),
+          _Card(
+            rows: [_Row(label: 'My Card', value: shortFingerprint)],
+          ),
           const SizedBox(height: 16.5),
           const _SectionLabel('REGISTRY'),
           const SizedBox(height: 5),
