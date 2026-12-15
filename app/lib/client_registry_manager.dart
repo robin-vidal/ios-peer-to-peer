@@ -32,7 +32,9 @@ class ClientRegistryManager {
     required this._outboxFlusher,
     required this._client,
     required this._sessionTable,
-    required this._contactConversation,
+    required this._ledgerFor,
+    required this._ledgers,
+    required this._publishTo,
   });
 
   static ClientRegistryManager? _instance;
@@ -48,7 +50,10 @@ class ClientRegistryManager {
   final Outbox _outbox;
   final OutboxFlusher _outboxFlusher;
 
-  final Map<Contact, ConversationLedger> _contactConversation;
+  final Map<String, ConversationLedger> _ledgers;
+  final Future<ConversationLedger> Function(Contact contact) _ledgerFor;
+  final Future<void> Function(Contact contact) _publishTo;
+  final Map<String, DateTime> _lastPublished = {};
 
   static Future<ContactCard?> _lookupContactCallback(String contactId) async {
     return (await Contact.getContactById(contactId))?.contactCard;
@@ -95,12 +100,10 @@ class ClientRegistryManager {
         return session != null && !session.isClosed;
       },
       send: (contactId, entries) async {
-        final contact = await Contact.getContactById(contactId);
-        if (contact == null) {
+        final session = sessionTable[contactId];
+        if (session == null || session.isClosed) {
           return;
         }
-
-        final session = sessionTable[contactId]!;
 
         for (var entry in entries) {
           await session.send(FrameType.message, entry.payload);
@@ -108,25 +111,61 @@ class ClientRegistryManager {
       },
     );
 
-    final Map<Contact, ConversationLedger> contactConversation = {};
-    final peerListener = await PeerListener.bind(
-      address: clientAddress.host,
-      port: clientAddress.port,
-      sessions: sessionTable,
-      handshake: listenerHandshake(
-        identity: appIdentity,
-        lookupContact: _lookupContactCallback,
-      ),
-      onSession: (session) async {
-        final contact = await Contact.getContactById(session.contactId);
-        if (contact != null) {
-          final ledger = await ConversationLedger.open(
-            self: appIdentity,
-            contact: contact.contactCard,
-            store: ledgerStore,
-          );
-          contactConversation[contact] = ledger;
-          session.frames.listen((event) async {
+    // The registry speaks one request at a time on one connection: two
+    // overlapping requests would mix up their replies.
+    var registryQueue = Future<void>.value();
+    Future<T> serialized<T>(Future<T> Function() request) {
+      final result = registryQueue.then((_) => request());
+      registryQueue = result.then((_) {}, onError: (Object _) {});
+      return result;
+    }
+
+    // One ledger per contact, keyed by id: a Contact is a new object each
+    // time it is read from the database.
+    final Map<String, ConversationLedger> ledgers = {};
+    final Map<String, Future<ConversationLedger>> openingLedgers = {};
+    Future<ConversationLedger> ledgerFor(Contact contact) {
+      final open = ledgers[contact.id];
+      if (open != null) {
+        return Future.value(open);
+      }
+      final opening = openingLedgers[contact.id];
+      if (opening != null) {
+        return opening;
+      }
+      final future = ConversationLedger.open(
+        self: appIdentity,
+        contact: contact.contactCard,
+        store: ledgerStore,
+      ).then((ledger) {
+        ledgers[contact.id] = ledger;
+        return ledger;
+      });
+      openingLedgers[contact.id] = future;
+      unawaited(
+        future.then<void>((_) {}, onError: (Object _) {}).whenComplete(() {
+          unawaited(openingLedgers.remove(contact.id));
+        }),
+      );
+      return future;
+    }
+
+    // Every session, accepted or dialed, gets its frames read exactly once.
+    final Set<PeerSession> attached = {};
+    Future<void> attachSession(PeerSession session) async {
+      if (!attached.add(session)) {
+        return;
+      }
+      final contact = await Contact.getContactById(session.contactId);
+      if (contact == null) {
+        await session.close();
+        return;
+      }
+      final ledger = await ledgerFor(contact);
+
+      session.frames.listen(
+        (event) async {
+          try {
             if (event.type == FrameType.message) {
               final results = await ledger.receive(event.payload);
               for (var message in results.delivered) {
@@ -150,6 +189,7 @@ class ClientRegistryManager {
                   acker: contact.contactCard,
                   payload: event.payload,
                 );
+                await outbox.markDelivered(ackMessage.msgId);
                 await ChatMessageModel.ackMessage(
                   ackMessage.conversationId,
                   ackMessage.msgId,
@@ -159,9 +199,28 @@ class ClientRegistryManager {
                 }
               }
             }
-          });
-        }
-      },
+          } on Exception {
+            /* A bad frame is dropped; the session stays up. */
+          }
+        },
+        onDone: () => attached.remove(session),
+      );
+
+      outboxFlusher.contactReachable(contact.id);
+      for (var listener in _sessionListeners) {
+        listener();
+      }
+    }
+
+    final peerListener = await PeerListener.bind(
+      address: clientAddress.host,
+      port: clientAddress.port,
+      sessions: sessionTable,
+      handshake: listenerHandshake(
+        identity: appIdentity,
+        lookupContact: _lookupContactCallback,
+      ),
+      onSession: (session) => unawaited(attachSession(session)),
     );
 
     final peerDialer = PeerDialer(
@@ -174,11 +233,11 @@ class ClientRegistryManager {
         final contact = await Contact.getContactById(contactId);
         if (contact != null) {
           try {
-            final signedPeerAddress = await client.fetchAddress(
-              of: contact.contactCard,
+            final signedPeerAddress = await serialized(
+              () => client.fetchAddress(of: contact.contactCard),
             );
             return signedPeerAddress?.address;
-          } on ProtocolException {
+          } on Exception {
             return null;
           }
         }
@@ -194,8 +253,16 @@ class ClientRegistryManager {
       outboxFlusher: outboxFlusher,
       client: client,
       sessionTable: sessionTable,
-      contactConversation: contactConversation,
+      ledgerFor: ledgerFor,
+      ledgers: ledgers,
+      publishTo: (contact) => serialized(
+        () => client.publishAddress(
+          to: contact.contactCard,
+          address: clientAddress,
+        ),
+      ),
     );
+    _instance!._attachSession = attachSession;
 
     unawaited(Future.doWhile(_tryConnectAllContacts));
   }
@@ -208,8 +275,10 @@ class ClientRegistryManager {
     return _instance!;
   }
 
+  Future<void> Function(PeerSession session)? _attachSession;
+
   ConversationLedger? conversationOf(Contact contact) {
-    return _contactConversation[contact];
+    return _ledgers[contact.id];
   }
 
   PeerSession? sessionOf(Contact contact) {
@@ -225,6 +294,8 @@ class ClientRegistryManager {
     final connectionFutures = <Future<void>>[];
 
     try {
+      await _instance!._publishToAll(contacts);
+
       for (var contact in contacts) {
         if (_instance!.sessionOf(contact) == null) {
           connectionFutures.add(
@@ -238,18 +309,39 @@ class ClientRegistryManager {
       for (var listener in _sessionListeners) {
         listener();
       }
+    } on Object {
+      /* Keep the loop alive: the next round retries. */
+    }
+    await Future<void>.delayed(const Duration(seconds: 10));
+    return _instance != null;
+  }
 
-      await Future.delayed(Duration(seconds: 10));
-      return true;
-    } on Exception {
-      return false;
+  // The registry drops a blob when the connection that published it closes,
+  // and a contact refuses a blob older than 24 hours: publish to every
+  // contact on start, to new contacts as they appear, and again every 20
+  // minutes, which also keeps the registry connection under its 30-minute
+  // idle limit.
+  Future<void> _publishToAll(Iterable<Contact> contacts) async {
+    final now = DateTime.now();
+    for (var contact in contacts) {
+      final last = _lastPublished[contact.id];
+      if (last != null && now.difference(last) < const Duration(minutes: 20)) {
+        continue;
+      }
+      try {
+        await _publishTo(contact);
+        _lastPublished[contact.id] = now;
+      } on Exception {
+        /* Retried on the next round. */
+      }
     }
   }
 
   Future<void> _connectIgnoringUnreachable(String contactId) async {
     try {
-      await _peerDialer.connect(contactId);
-    } on PeerUnreachableException {
+      final session = await _peerDialer.connect(contactId);
+      await _attachSession?.call(session);
+    } on Exception {
       /* No Session created. */
     }
   }
@@ -258,11 +350,12 @@ class ClientRegistryManager {
     final session = sessionOf(contact);
 
     await session?.close();
-    _contactConversation.remove(contact);
+    _ledgers.remove(contact.id);
+    _lastPublished.remove(contact.id);
   }
 
   Future<void> sendMessage(Contact recipient, String message) async {
-    final ledger = conversationOf(recipient)!;
+    final ledger = await _ledgerFor(recipient);
 
     final outgoingMessage = await ledger.compose(utf8.encode(message));
     await _outbox.enqueue(
@@ -282,6 +375,8 @@ class ClientRegistryManager {
     for (var listener in _newMessageListeners) {
       listener(outgoingMessage.conversationId, outgoingMessage.msgId);
     }
+
+    _outboxFlusher.wake();
   }
 
   Future<void> close() async {
